@@ -295,8 +295,8 @@ public class AuthChangeEmailTests
 
     /// <summary>
     /// Writes Email straight through the context, leaving UserName behind (the half-changed state
-    /// /confirm-email-change could leave before it saved both at once). Deliberately corrupt, and deliberately not
-    /// built through UserManager, which would keep the two in step.
+    /// /confirm-email-change could leave before it saved both at once). Deliberately corrupt, and
+    /// deliberately not built through UserManager, which would keep the two in step.
     /// </summary>
     private async Task MoveEmailOnly(string userId, string email)
     {

@@ -78,6 +78,15 @@ public class AuthResetTests
         return (await users.FindByEmailAsync(email))!;
     }
 
+    private async Task LockOut(string email)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            await _client.PostAsJsonAsync("/api/auth/login",
+                new { email, password = "wrong wrong wrong wrong" });
+        }
+    }
+
     private async Task<bool> PasswordWorks(string email, string password)
     {
         using var scope = _factory.Services.CreateScope();
@@ -203,11 +212,7 @@ public class AuthResetTests
     public async Task A_successful_reset_clears_the_lockout()
     {
         var (userId, code) = await ArrangeResetLink("locked@example.test");
-        for (var attempt = 0; attempt < 5; attempt++)
-        {
-            await _client.PostAsJsonAsync("/api/auth/login",
-                new { email = "locked@example.test", password = "wrong wrong wrong wrong" });
-        }
+        await LockOut("locked@example.test");
         Assert.That((await Reload("locked@example.test")).LockoutEnd, Is.Not.Null, "arrange failed");
 
         await Reset(userId, code, NewPassword);
@@ -226,11 +231,7 @@ public class AuthResetTests
     public async Task A_refused_reset_leaves_the_lockout_in_place()
     {
         var (userId, _) = await ArrangeResetLink("locked@example.test");
-        for (var attempt = 0; attempt < 5; attempt++)
-        {
-            await _client.PostAsJsonAsync("/api/auth/login",
-                new { email = "locked@example.test", password = "wrong wrong wrong wrong" });
-        }
+        await LockOut("locked@example.test");
         var lockedUntil = (await Reload("locked@example.test")).LockoutEnd;
         Assert.That(lockedUntil, Is.Not.Null, "arrange failed");
 
