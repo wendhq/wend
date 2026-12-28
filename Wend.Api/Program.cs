@@ -27,6 +27,7 @@ builder.Services.AddScoped<IListRepository, EfListRepository>();
 builder.Services.AddScoped<ICardRepository, EfCardRepository>();
 builder.Services.AddScoped<ILabelRepository, EfLabelRepository>();
 builder.Services.AddScoped<IChecklistItemRepository, EfChecklistItemRepository>();
+builder.Services.AddScoped<AccountWrites>();
 
 // The signed-in user comes off the request principal now. Every repository call still takes an
 // explicit ownerId; this is only where that id is read from.

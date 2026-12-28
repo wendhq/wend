@@ -8,7 +8,7 @@ namespace Wend.Tests;
 /// <summary>
 /// The nudge exists so a user who never verified is not stuck at a generic failure forever. It must
 /// fire ONLY for someone holding the right password: PasswordSignInAsync answers NotAllowed for an
-/// unconfirmed account without looking at the password at all, so the naive version would let
+/// unconfirmed account without looking at the password at all, so a login built on it would let
 /// anyone who knows an address bomb its inbox.
 /// </summary>
 public class AuthNudgeTests
@@ -98,9 +98,8 @@ public class AuthNudgeTests
     [Test]
     public async Task An_unconfirmed_account_still_locks_out_after_five_wrong_passwords()
     {
-        // Identity returns NotAllowed from PreSignInCheck BEFORE it evaluates lockout, so it never
-        // counts a failure against an unconfirmed account. Without the handler doing that itself,
-        // this branch would accept unlimited password guesses.
+        // Identity's own sign-in stops at "not confirmed" and never counts a failure against such an
+        // account. The handler counts every attempt itself, so the limit holds here too.
         await Account("waiting@example.test", confirmed: false);
 
         for (var i = 0; i < 5; i++) await Login("waiting@example.test", "wrong");

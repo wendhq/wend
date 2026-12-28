@@ -28,6 +28,8 @@ public static class AuthEndpoints
     private static readonly string DummyPasswordHash =
         new PasswordHasher<WendUser>().HashPassword(DummyUser, "the password of an account that does not exist");
 
+    private static readonly IdentityResult AlreadyVerified = IdentityResult.Failed();
+
     /// <param name="publicBaseUrl">
     /// Origin to build emailed links from, e.g. "https://wend.example". Null only in Development,
     /// where the request's host is used instead. See the Host-header note on SendConfirmationAsync.
@@ -92,7 +94,8 @@ public static class AuthEndpoints
         // link-preview bots follow GET links automatically, so a GET that confirms would be fired by
         // a robot before the human ever clicked — and could confirm an address nobody opened. The
         // link therefore points at the SPA shell, which posts the code back from the browser.
-        group.MapPost("/verify", async (VerifyRequest req, UserManager<WendUser> users) =>
+        group.MapPost("/verify", async (VerifyRequest req, UserManager<WendUser> users,
+            AccountWrites accounts) =>
         {
             if (req.UserId is not { Length: > 0 } id) return Results.BadRequest();
             if (await users.FindByIdAsync(id) is not { } user) return Results.BadRequest();
@@ -112,7 +115,11 @@ public static class AuthEndpoints
                 return Results.BadRequest();
             }
 
-            var result = await users.ConfirmEmailAsync(user, token);
+            // Checked again on every try, because the same link can be used twice at once.
+            var result = await accounts.RetryAsync(user, async () => user.EmailConfirmed
+                ? AlreadyVerified
+                : await users.ConfirmEmailAsync(user, token));
+            if (result == AlreadyVerified) return Results.Conflict();
             return result.Succeeded ? Results.NoContent() : Results.BadRequest();
         });
 
@@ -169,7 +176,7 @@ public static class AuthEndpoints
         // both cases produces a screen that says "this link has expired" when the link is fine and
         // the password was eleven characters.
         group.MapPost("/reset-password", async (ResetPasswordRequest req,
-            UserManager<WendUser> users, ILoggerFactory loggerFactory) =>
+            UserManager<WendUser> users, AccountWrites accounts, ILoggerFactory loggerFactory) =>
         {
             var password = req.Password ?? "";
 
@@ -204,14 +211,16 @@ public static class AuthEndpoints
             // its next request — SecurityStampValidator runs at TimeSpan.Zero — and kills every
             // outstanding reset token bound to the old stamp. Nothing here says so out loud; the
             // tests are the documentation.
-            if (!(await users.ResetPasswordAsync(user, token, password)).Succeeded)
+            var reset = await accounts.RetryAsync(user,
+                () => users.ResetPasswordAsync(user, token, password));
+            if (!reset.Succeeded)
                 return Results.BadRequest(new { error = "token" });
 
-            // Both, not one: LockoutEnd and AccessFailedCount are separate columns. The same `user`
-            // instance throughout — ResetPasswordAsync refreshed its concurrency stamp, and
-            // reloading here would work from a stale one.
-            var lockoutCleared = await users.SetLockoutEndDateAsync(user, null);
-            var countCleared = await users.ResetAccessFailedCountAsync(user);
+            // Both, not one: LockoutEnd and AccessFailedCount are separate columns.
+            var lockoutCleared = await accounts.RetryAsync(user,
+                () => users.SetLockoutEndDateAsync(user, null));
+            var countCleared = await accounts.RetryAsync(user,
+                () => users.ResetAccessFailedCountAsync(user));
             if (!lockoutCleared.Succeeded || !countCleared.Succeeded)
             {
                 // Still 204: the password genuinely changed, and sending the user round the loop
@@ -229,8 +238,8 @@ public static class AuthEndpoints
         // wrong: the caller has already proved who they are, so there is no account existence left
         // to leak. One code blames the new password, the other the current one.
         group.MapPost("/change-password", async (ChangePasswordRequest req,
-            UserManager<WendUser> users, SignInManager<WendUser> signIn, ClaimsPrincipal principal,
-            ILoggerFactory loggerFactory) =>
+            UserManager<WendUser> users, SignInManager<WendUser> signIn, AccountWrites accounts,
+            ClaimsPrincipal principal, ILoggerFactory loggerFactory) =>
         {
             var newPassword = req.NewPassword ?? "";
 
@@ -255,21 +264,28 @@ public static class AuthEndpoints
 
             // A locked account is locked for this too. Without it, lockout is trivially sidestepped
             // by anyone holding a session: they stop guessing at /login and start guessing here.
-            if (await users.IsLockedOutAsync(user)) return Results.Unauthorized();
-
-            // ChangePasswordAsync verifies the current password and does NO lockout bookkeeping
-            // whatsoever (verified against release/10.0). Without the two calls around it, somebody
-            // holding a stolen cookie gets unlimited attempts at the current password. A
+            // Five attempts is the same budget login allows, applied to the same secret, because a
             // correct guess converts a session that dies on its own into a permanent takeover.
-            // Five attempts is the same budget login allows, applied to the same secret.
-            if (!(await users.ChangePasswordAsync(user, req.CurrentPassword ?? "", newPassword))
-                    .Succeeded)
-            {
-                await users.AccessFailedAsync(user);
-                return Results.BadRequest(new { error = "current" });
-            }
+            // ChangePasswordAsync does no lockout bookkeeping of its own (verified against
+            // release/10.0).
+            if (!await accounts.StartAttemptAsync(user)) return Results.Unauthorized();
 
-            await users.ResetAccessFailedCountAsync(user);
+            var current = req.CurrentPassword ?? "";
+            if (!await users.CheckPasswordAsync(user, current))
+                return Results.BadRequest(new { error = "current" });
+
+            // BEFORE the change, although ChangePasswordAsync then checks the password a second
+            // time. After it, a database error here would report a change that went through as failed.
+            await accounts.ClearAttemptsAsync(user);
+
+            var changed = await accounts.RetryAsync(user,
+                () => users.ChangePasswordAsync(user, current, newPassword));
+            if (!changed.Succeeded)
+            {
+                return AccountWrites.LostToAnotherWrite(changed)
+                    ? Results.Conflict()
+                    : Results.BadRequest(new { error = "current" });
+            }
 
             // AFTER the change, so the rotated stamp lands in the reissued cookie. The password
             // write rotates the security stamp, and at ValidationInterval.Zero that refuses every
@@ -371,8 +387,8 @@ public static class AuthEndpoints
         // open in a different browser, possession of a token bound to (user, new address, stamp) is
         // the proof, and the change completes even if the session expired in the meantime.
         group.MapPost("/confirm-email-change", async (ConfirmEmailChangeRequest req,
-            UserManager<WendUser> users, IAuthEmailSender email, HttpResponse response,
-            ILoggerFactory loggerFactory) =>
+            UserManager<WendUser> users, AccountWrites accounts, IAuthEmailSender email,
+            HttpResponse response, ILoggerFactory loggerFactory) =>
         {
             if (req.UserId is not { Length: > 0 } id)
                 return Results.BadRequest(new { error = "token" });
@@ -398,7 +414,8 @@ public static class AuthEndpoints
             // runs UserValidator through UpdateUserAsync, which is where the parent spec's
             // "uniqueness re-checked at confirm time" actually happens. All verified against
             // release/10.0. It does NOT touch UserName; that is the next call's whole reason.
-            var changed = await users.ChangeEmailAsync(user, newEmail, token);
+            var changed = await accounts.RetryAsync(user,
+                () => users.ChangeEmailAsync(user, newEmail, token));
             if (!changed.Succeeded)
             {
                 // Two codes, not one. A dead token means "get a new link"; a taken address means
@@ -417,11 +434,10 @@ public static class AuthEndpoints
             // registration to it fails DuplicateUserName, which /register answers with 204 and a
             // log line. Silent, delayed, and it lands on a stranger.
             //
-            // The SAME instance, not a reload: ChangeEmailAsync has just refreshed this user's
-            // concurrency stamp and reloading here would work from a stale one. Same two-call
-            // pattern as /reset-password's lockout clear. This call rotates the security stamp a
-            // second time (verified), which is harmless: every session died at the first rotation.
-            var renamed = await users.SetUserNameAsync(user, newEmail);
+            // This call rotates the security stamp a second time (verified), which is harmless:
+            // every session died at the first rotation.
+            var renamed = await accounts.RetryAsync(user,
+                () => users.SetUserNameAsync(user, newEmail));
             if (!renamed.Succeeded)
             {
                 // The narrowest path in the plan, and it still needs its branch: /change-email
@@ -461,58 +477,49 @@ public static class AuthEndpoints
         // 401: unknown address, wrong password, unconfirmed account and locked-out account
         // alike. A response that distinguishes them enumerates the user table.
         group.MapPost("/login", async (LoginRequest req, SignInManager<WendUser> signIn,
-            UserManager<WendUser> users, IPasswordHasher<WendUser> hasher, IAuthEmailSender email,
-            HttpRequest http, HttpResponse response) =>
+            UserManager<WendUser> users, IPasswordHasher<WendUser> hasher, AccountWrites accounts,
+            IAuthEmailSender email, HttpRequest http, HttpResponse response) =>
         {
             var address = req.Email?.Trim() ?? "";
             var password = req.Password ?? "";
 
-            if (await users.FindByEmailAsync(address) is not { } user)
+            // An unknown address goes through the same steps as a locked account: DummyUser has no
+            // row, so its attempt is refused.
+            var user = await users.FindByEmailAsync(address) ?? DummyUser;
+            if (!await accounts.StartAttemptAsync(user))
             {
-                // Do the work anyway, then answer as everyone else does.
+                // Unknown or locked. Do the work anyway, then answer as everyone else does.
                 hasher.VerifyHashedPassword(DummyUser, DummyPasswordHash, password);
                 return Results.Unauthorized();
             }
 
-            // isPersistent decides whether the cookie carries an Expires date — so it survives
-            // closing the browser — or none at all, in which case it dies with the session. It does
-            // NOT change how long the ticket is valid: ExpireTimeSpan bounds both at seven sliding
-            // days.
-            var result = await signIn.PasswordSignInAsync(
-                user, password, isPersistent: req.RememberMe, lockoutOnFailure: true);
+            // UserManager's check only compares the password. SignInManager's versions keep their
+            // own failure count, and refuse an unconfirmed account before looking at the password.
+            if (!await users.CheckPasswordAsync(user, password)) return Results.Unauthorized();
 
-            if (result.Succeeded) return Results.NoContent();
+            await accounts.ClearAttemptsAsync(user);
 
-            // NotAllowed is the unconfirmed case. Identity returns it from PreSignInCheck BEFORE it
-            // looks at the password AND before it evaluates lockout, which has two consequences and
-            // both are load-bearing:
-            //
-            //   * SignInManager.CheckPasswordSignInAsync runs that same PreSignInCheck, so it would
-            //     answer NotAllowed forever and never verify anything. UserManager.CheckPasswordAsync
-            //     is the pure password check and the only one that works here.
-            //   * Lockout never increments on this path, so without the accounting below an
-            //     unconfirmed account accepts unlimited password guesses.
-            if (result.IsNotAllowed && !await users.IsLockedOutAsync(user))
+            if (!await signIn.CanSignInAsync(user))
             {
-                if (await users.CheckPasswordAsync(user, password))
-                {
-                    await users.ResetAccessFailedCountAsync(user);
-
-                    // Build the link now — it needs the scoped UserManager — but send it AFTER the
-                    // response. Awaiting a transactional provider inline would make this branch
-                    // measurably slower than every other outcome, which is the timing oracle this
-                    // endpoint exists to avoid.
-                    var link = await BuildConfirmationLinkAsync(user, users, http, publicBaseUrl);
-                    response.OnCompleted(async () =>
-                        await email.SendEmailConfirmationAsync(user.Email!, link));
-                }
-                else
-                {
-                    await users.AccessFailedAsync(user);
-                }
+                // The right password on an unconfirmed account. Build the link now, because it needs
+                // the scoped UserManager, but send it AFTER the response. Awaiting a transactional
+                // provider inline would make this branch measurably slower than every other
+                // outcome, which is the timing oracle this endpoint exists to avoid.
+                var link = await BuildConfirmationLinkAsync(user, users, http, publicBaseUrl);
+                response.OnCompleted(async () =>
+                    await email.SendEmailConfirmationAsync(user.Email!, link));
+                return Results.Unauthorized();
             }
 
-            return Results.Unauthorized();
+            // isPersistent decides whether the cookie carries an Expires date and so survives closing
+            // the browser, or none at all, in which case it dies with the session. It does NOT change
+            // how long the ticket is valid: ExpireTimeSpan bounds both at seven sliding days.
+            //
+            // The claim is the one PasswordSignInAsync adds. Unlike that method, this one does not
+            // ask for a second factor, so adding two-factor sign-in means adding that step here.
+            await signIn.SignInWithClaimsAsync(user, isPersistent: req.RememberMe,
+                [new Claim("amr", "pwd")]);
+            return Results.NoContent();
         });
 
         // The SPA's boot check. Its 401 is an ordinary expected answer — the signal to mount the
