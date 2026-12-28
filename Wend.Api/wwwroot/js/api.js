@@ -1,6 +1,7 @@
 export async function api(path, options = {}) {
   const res = await fetch(path, {
     headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(30_000), // no answer counts as a failure, or one hung save blocks every move
     ...options,
   });
   if (!res.ok) {
@@ -14,4 +15,15 @@ export async function api(path, options = {}) {
     throw error;
   }
   return res.status === 204 ? null : res.json();
+}
+
+// Reloads after a saved write. A failed reload is marked, because the write itself went through: the
+// screen then shows the load error instead of saying the save failed.
+export async function reloadAfterWrite(load) {
+  try {
+    await load();
+  } catch (error) {
+    error.reload = true;
+    throw error;
+  }
 }

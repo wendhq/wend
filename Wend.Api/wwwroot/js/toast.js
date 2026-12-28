@@ -1,73 +1,94 @@
-// A single transient toast in the shell's #toast-region: a message + one action (Undo) + a
-// dismiss button. Auto-dismisses after a timeout that PAUSES while the pointer is over it or
-// keyboard focus is inside it, so it can't vanish before a keyboard / screen-reader user
-// reaches the action. A new show() replaces the current toast. No business logic — the caller
-// supplies the message and the callbacks.
-const TIMEOUT_MS = 12000; // long enough for a keyboard / screen-reader user to reach Undo (the only restore path until Trash)
+// Two toasts at most, in the shell's #toast-region: one with an action (Undo) and one for a failure.
+// Each has its own slot, so a failure never replaces a running Undo, which is the only way to get a
+// deleted card back. A toast dismisses itself after a timeout that PAUSES while the pointer is over it
+// or keyboard focus is inside it, so it can't vanish before a keyboard or screen-reader user reaches
+// it. No business logic: the caller supplies the message and the callbacks.
+const TIMEOUT_MS = 12000; // long enough for a keyboard / screen-reader user to reach Undo
 
 export function createToast(region) {
-  let current = null; // { el, remaining, startedAt, timerId }
+  const open = { action: null, failure: null };
 
-  function clearTimer() {
-    if (current?.timerId) { clearTimeout(current.timerId); current.timerId = null; }
-  }
-  function startTimer(ms) {
-    clearTimer();
-    current.startedAt = Date.now();
-    current.remaining = ms;
-    current.timerId = setTimeout(dismiss, ms);
-  }
-  function pause() {
-    if (!current?.timerId) return;
-    clearTimer();
-    current.remaining -= Date.now() - current.startedAt; // bank the elapsed time
-  }
-  function resume() {
-    if (!current || current.timerId) return;
-    startTimer(Math.max(current.remaining, 0));
-  }
-  function dismiss() {
-    if (!current) return;
-    clearTimer();
-    current.el.remove();
-    current = null;
+  function dismiss(slot) {
+    const toast = open[slot];
+    if (!toast) return;
+    clearTimeout(toast.timerId);
+    open[slot] = null; // first: removing a focused toast fires focusout, and resume() would start a new timer
+    toast.el.remove();
   }
 
-  function show({ message, actionLabel, onAction, onDismissFocus, ariaLabel = "Deleted card" }) {
-    dismiss(); // one toast at a time — replace any current one
+  function startTimer(slot, toast, ms) {
+    toast.startedAt = Date.now();
+    toast.remaining = ms;
+    toast.timerId = setTimeout(() => dismiss(slot), ms);
+  }
 
+  function button(className, text, onClick) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = className;
+    el.textContent = text;
+    el.addEventListener("click", onClick);
+    return el;
+  }
+
+  function build(slot, { variant, ariaLabel, message, action, onDismissFocus }) {
     const el = document.createElement("div");
-    el.className = "toast toast-info";
+    el.className = `toast toast-${variant}`;
     el.setAttribute("role", "group");
     el.setAttribute("aria-label", ariaLabel);
 
     const text = document.createElement("span");
     text.className = "toast-message";
-    text.textContent = message; // user title → textContent, never innerHTML
+    text.textContent = message; // user title goes in as text, never as HTML
 
-    const action = document.createElement("button");
-    action.type = "button";
-    action.className = "toast-action";
-    action.textContent = actionLabel;
-    action.addEventListener("click", () => { dismiss(); onAction?.(); });
-
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "toast-dismiss";
+    const close = button("toast-dismiss", "×", () => { dismiss(slot); onDismissFocus?.(); });
     close.setAttribute("aria-label", "Dismiss");
-    close.textContent = "×";
-    close.addEventListener("click", () => { dismiss(); onDismissFocus?.(); });
 
-    el.append(text, action, close);
+    el.append(text, ...(action ? [action] : []), close);
+
+    const toast = { el, close, remaining: TIMEOUT_MS, startedAt: 0, timerId: null };
+    const pause = () => {
+      if (!toast.timerId) return;
+      clearTimeout(toast.timerId);
+      toast.timerId = null;
+      toast.remaining -= Date.now() - toast.startedAt; // bank the elapsed time
+    };
+    const resume = () => {
+      if (toast.timerId || open[slot] !== toast) return;
+      startTimer(slot, toast, Math.max(toast.remaining, 0));
+    };
     el.addEventListener("mouseenter", pause);
     el.addEventListener("mouseleave", resume);
     el.addEventListener("focusin", pause);
     el.addEventListener("focusout", (e) => { if (!el.contains(e.relatedTarget)) resume(); });
 
-    region.append(el);
-    current = { el, remaining: TIMEOUT_MS, startedAt: 0, timerId: null };
-    startTimer(TIMEOUT_MS);
+    startTimer(slot, toast, TIMEOUT_MS);
+    return toast;
   }
 
-  return { show, dismiss };
+  // The Undo toast. A new one replaces the one before it.
+  function show({ message, actionLabel, onAction, onDismissFocus, ariaLabel = "Deleted card" }) {
+    dismiss("action");
+    const action = button("toast-action", actionLabel, () => { dismiss("action"); onAction?.(); });
+    const toast = build("action", { variant: "info", ariaLabel, message, action, onDismissFocus });
+    open.action = toast;
+    region.append(toast.el);
+  }
+
+  // The failure toast. Goes first in the region, so it sits above a running Undo.
+  function fail(message, { onDismissFocus } = {}) {
+    const hadFocus = open.failure?.el.contains(document.activeElement);
+    dismiss("failure");
+    const toast = build("failure", { variant: "danger", ariaLabel: "Error", message, onDismissFocus });
+    open.failure = toast;
+    region.prepend(toast.el);
+    if (hadFocus) toast.close.focus();
+  }
+
+  function dismissAll() {
+    dismiss("action");
+    dismiss("failure");
+  }
+
+  return { show, fail, dismissAll };
 }

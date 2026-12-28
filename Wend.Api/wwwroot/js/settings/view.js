@@ -6,8 +6,8 @@ export function createSettingsView(root) {
   function render(prefs) {
     root.innerHTML = `
       <div class="settings-view">
-        <button class="back-link" data-action="back">← Boards</button>
-        <h2 class="settings-heading" tabindex="-1">Settings</h2>
+        <button type="button" class="btn btn-ghost back-link" data-action="back">← Boards</button>
+        <h1 class="settings-heading" tabindex="-1">Settings</h1>
         <!-- A button, not a link: the Account screen has no URL, exactly as this screen has none.
              .btn carries the 44px floor a bare <button> does not. -->
         <p class="setting-row">

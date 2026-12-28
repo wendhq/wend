@@ -8,7 +8,7 @@ export function createRegisterView(root) {
     if (state.status === "sent") {
       root.innerHTML = `
         <div class="auth-view">
-          <h2 class="auth-heading" tabindex="-1">Check your email</h2>
+          <h1 class="auth-heading" tabindex="-1">Check your email</h1>
           <p>If <strong>${escapeHtml(state.email ?? "")}</strong> can be registered, we've sent it a link to confirm the address. The link lasts 24 hours.</p>
           <p>Nothing arrived? Check spam, then <button type="button" class="btn btn-ghost" data-action="resend">send it again</button>.</p>
           <p class="auth-links"><a href="/login">Back to sign in</a>.</p>
@@ -19,7 +19,7 @@ export function createRegisterView(root) {
     const errors = state.errors ?? [];
     root.innerHTML = `
       <div class="auth-view">
-        <h2 class="auth-heading" tabindex="-1">Create your Wend account</h2>
+        <h1 class="auth-heading" tabindex="-1">Create your Wend account</h1>
         ${errors.length ? `
         <div class="auth-errors alert alert-danger" tabindex="-1">
           <p>We couldn't create your account:</p>

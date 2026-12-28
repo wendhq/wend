@@ -36,6 +36,18 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      # node --test passes when it finds no files, so an unmatched pattern has to fail in the shell.
+      # The pattern must stay unquoted, or the shell never expands it.
+      - name: Test JavaScript
+        run: |
+          shopt -s failglob
+          node --test Wend.Tests/js/*.test.js
+
       - name: Restore
         run: dotnet restore
 

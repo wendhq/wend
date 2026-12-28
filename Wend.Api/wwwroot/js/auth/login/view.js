@@ -21,7 +21,7 @@ export function createLoginView(root) {
     const errors = state.errors ?? [];
     root.innerHTML = `
       <div class="auth-view">
-        <h2 class="auth-heading" tabindex="-1">Sign in to Wend</h2>
+        <h1 class="auth-heading" tabindex="-1">Sign in to Wend</h1>
         ${errors.length ? `
         <div class="auth-errors alert alert-danger" tabindex="-1">
           <p>${errors[0]}</p>

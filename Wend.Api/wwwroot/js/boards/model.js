@@ -1,31 +1,44 @@
-import { api } from "../api.js";
+import { api, reloadAfterWrite } from "../api.js";
 import { capitaliseFirst } from "../text.js";
 
 export function createBoardsModel() {
-  let boards = [];
+  let boards = null; // null until the first load, so "no boards yet" is never shown by mistake
+  let newest = null; // the load that counts, when several are on their way
   const subscribers = [];
   const notify = () => subscribers.forEach((fn) => fn(boards));
 
   return {
     subscribe(fn) {
       subscribers.push(fn);
-      fn(boards);
+      if (boards) fn(boards);
     },
-    async load() {
-      boards = await api("/api/boards");
-      notify();
+    load() {
+      const mine = (async () => {
+        try {
+          const next = await api("/api/boards");
+          if (newest !== mine) return newest;
+          boards = next;
+        } catch (error) {
+          if (newest !== mine) return newest;
+          throw error;
+        }
+        notify();
+      })();
+      newest = mine;
+      return mine;
     },
     async create(title) {
-      await api("/api/boards", { method: "POST", body: JSON.stringify({ title: capitaliseFirst(title) }) });
-      await this.load();
+      const board = await api("/api/boards", { method: "POST", body: JSON.stringify({ title: capitaliseFirst(title) }) });
+      await reloadAfterWrite(() => this.load());
+      return board.id;
     },
     async rename(id, title) {
       await api(`/api/boards/${id}`, { method: "PUT", body: JSON.stringify({ title: capitaliseFirst(title) }) });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
     async remove(id) {
       await api(`/api/boards/${id}`, { method: "DELETE" });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
   };
 }

@@ -35,9 +35,10 @@ export function createBoardsView(root) {
         </li>`
           )
           .join("")
-      : `<li class="empty">No boards yet — add one above.</li>`;
+      : `<li class="empty">No boards yet. Add one above.</li>`;
 
     root.innerHTML = `
+      <h1 class="boards-heading" tabindex="-1">Boards</h1>
       <form class="board-form" data-action="create">
         <input name="title" aria-label="New board name" placeholder="New board…" required />
         <button type="submit">Add board</button>
@@ -49,9 +50,15 @@ export function createBoardsView(root) {
     root.querySelector(".board-form input")?.focus();
   }
 
+  function focusHeading() {
+    root.querySelector(".boards-heading")?.focus();
+  }
+
   // Send focus to a specific board's Open button (used when returning from its view).
   function focusOpen(id) {
-    root.querySelector(`[data-action="open"][data-id="${id}"]`)?.focus();
+    const open = root.querySelector(`[data-action="open"][data-id="${id}"]`);
+    if (open) open.focus();
+    else focusHeading(); // deleted in another tab meanwhile
   }
 
   function focusRenameTrigger(id) {
@@ -112,5 +119,5 @@ export function createBoardsView(root) {
     });
   }
 
-  return { render, focusNewBoardInput, focusOpen, focusRenameTrigger, bindActions };
+  return { render, focusHeading, focusNewBoardInput, focusOpen, focusRenameTrigger, bindActions };
 }

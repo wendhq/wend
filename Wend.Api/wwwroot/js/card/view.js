@@ -1,4 +1,5 @@
 import { escapeHtml } from "../escape.js";
+import { formatDate } from "../text.js";
 import { renderLabels } from "./labels.js";
 import { renderChecklist } from "./checklist.js";
 import { getPrefs } from "../prefs.js";
@@ -29,12 +30,12 @@ export function createCardView(root) {
           <button type="button" class="edit-toggle" data-action="toggle-edit"
             aria-pressed="${ui.editMode ? "true" : "false"}">${ui.editMode ? "Editing…" : "Edit"}</button>
         </div>
-        <h2 class="card-heading" tabindex="-1">${
+        <h1 class="card-heading" tabindex="-1">${
           ui.renamingId === "title"
             ? escapeHtml(card.title)
             : `<button type="button" class="rename-trigger" data-action="rename-title"
                 aria-label="Rename: ${escapeHtml(card.title)}">${escapeHtml(card.title)}</button>`
-        }</h2>
+        }</h1>
         ${ui.renamingId === "title"
           ? `<form class="rename-form" data-action="save-title">
               <input name="text" value="${escapeHtml(card.title)}" aria-label="Card title" maxlength="200" required />
@@ -62,7 +63,7 @@ export function createCardView(root) {
           </label>
           <button type="submit">Save changes</button>
         </form>` : `
-        ${card.dueDate ? `<p class="card-meta">Due: <strong>${escapeHtml(card.dueDate)}</strong></p>` : ""}
+        ${card.dueDate ? `<p class="card-meta">Due: <strong>${formatDate(card.dueDate)}</strong></p>` : ""}
         ${card.description ? `<p class="card-notes">${escapeHtml(card.description)}</p>` : ""}`}
         ${ui.editMode || prefs.alwaysShowDeleteCard ? `<button class="card-delete" data-action="delete">Delete card</button>` : ""}
       </div>`;
@@ -152,9 +153,10 @@ export function createCardView(root) {
         const submit = f.querySelector("button[type=submit]");
         submit.disabled = true;
         try {
-          if (action === "add-label") await h.createLabel(name, colour);
-          else await h.editLabel(Number(f.dataset.labelId), name, colour);
-          toList();
+          const saved = action === "add-label"
+            ? await h.createLabel(name, colour)
+            : await h.editLabel(Number(f.dataset.labelId), name, colour);
+          if (saved) toList(); // on a failure the form keeps its text, or the load error is showing
         } finally {
           submit.disabled = false;
         }

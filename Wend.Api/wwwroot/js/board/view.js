@@ -1,4 +1,5 @@
 import { escapeHtml } from "../escape.js";
+import { formatDate } from "../text.js";
 import { getPrefs, getSelectedListId } from "../prefs.js";
 
 // Renders one board's view: back link, title, add-list form, each list with its move/rename/delete
@@ -65,7 +66,7 @@ export function createBoardView(root) {
                   aria-label="${escapeHtml(cardAria(c))}">
                   ${chips ? `<span class="card-chip-labels">${chips}</span>` : ""}
                   <span class="card-title">${escapeHtml(c.title)}</span>
-                  ${c.dueDate ? `<span class="card-due">${escapeHtml(c.dueDate)}</span>` : ""}
+                  ${c.dueDate ? `<span class="card-due">${formatDate(c.dueDate)}</span>` : ""}
                   ${c.checklistTotal ? `<span class="card-checklist">☑ ${c.checklistDone}/${c.checklistTotal}</span>
                   <span class="card-progress" aria-hidden="true"><span class="card-progress-fill" style="width:${Math.round((c.checklistDone / c.checklistTotal) * 100)}%"></span></span>` : ""}
                 </button>
@@ -103,7 +104,7 @@ export function createBoardView(root) {
           </div>` : "";
               return `
         <li class="list-card${l.id === ui.selectedListId ? " is-current" : ""}" data-list-id="${l.id}" role="group" aria-labelledby="list-${l.id}-title">
-          <h3 id="list-${l.id}-title" class="list-title">${escapeHtml(l.title)}</h3>
+          <h2 id="list-${l.id}-title" class="list-title">${escapeHtml(l.title)}</h2>
           ${ui.renamingId === l.id
             ? `<form class="rename-form" data-action="save-list-rename" data-id="${l.id}">
                 <input name="text" value="${escapeHtml(l.title)}" aria-label="List name" maxlength="200" required />
@@ -141,7 +142,7 @@ export function createBoardView(root) {
     root.innerHTML = `
       <div class="board-view">
         <button class="back-link" data-action="back">← Boards</button>
-        <h2 class="board-heading" tabindex="-1">${escapeHtml(board.title)}</h2>
+        <h1 class="board-heading" tabindex="-1">${escapeHtml(board.title)}</h1>
         <form class="list-form" data-action="create">
           <input name="title" aria-label="New list name" placeholder="New list…" required />
           <button type="submit">Add list</button>

@@ -1,6 +1,7 @@
 // Wires board actions to the model, announces results, returns focus, surfaces failures.
 // onOpen(boardId) is called when a board is opened — main.js navigates to its view.
-export function createBoardsController(model, view, announce, { onOpen } = {}) {
+// onSaveFailed(error, message, afterReload) is main.js's screenLoader().saveFailed.
+export function createBoardsController(model, view, announce, { onOpen, onSaveFailed } = {}) {
   view.bindActions({
     open: (id) => onOpen?.(id),
     create: async (title) => {
@@ -9,8 +10,8 @@ export function createBoardsController(model, view, announce, { onOpen } = {}) {
         await model.create(title);
         announce("Board added.");
         view.focusNewBoardInput();
-      } catch {
-        announce("Couldn't add the board — please try again.");
+      } catch (error) {
+        await onSaveFailed(error, "Couldn't add the board. Please try again.");
       }
     },
     rename: async (id, text) => {
@@ -18,8 +19,8 @@ export function createBoardsController(model, view, announce, { onOpen } = {}) {
         await model.rename(id, text);
         announce("Board renamed.");
         view.focusRenameTrigger(id);
-      } catch {
-        announce("Couldn't rename the board — please try again.");
+      } catch (error) {
+        await onSaveFailed(error, "Couldn't rename the board. Please try again.", () => view.focusRenameTrigger(id));
       }
     },
     delete: async (id) => {
@@ -29,8 +30,8 @@ export function createBoardsController(model, view, announce, { onOpen } = {}) {
         await model.remove(id);
         announce("Board deleted.");
         view.focusNewBoardInput();
-      } catch {
-        announce("Couldn't delete the board — please try again.");
+      } catch (error) {
+        await onSaveFailed(error, "Couldn't delete the board. Please try again.", () => view.focusOpen(id));
       }
     },
   });

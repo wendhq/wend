@@ -56,8 +56,6 @@
   .list-columns > .list-card { display: flex; } /* every column visible on desktop */
 }
 
-/* The heading takes the free space so the chrome controls stay grouped at the end. With
-   space-between and three children, adding Sign out pushed Settings into the middle of the bar. */
 .app-header {
   padding: 1rem;
   border-bottom: 1px solid;
@@ -87,11 +85,27 @@
 }
 
 /* The auto end-margin takes the free space, so the chrome controls stay grouped at the end of the
-   bar. This replaced justify-content: space-between, which scattered them once Sign out made a
-   third child. */
-.app-header h1 {
-  margin: 0 auto 0 0;
-  font-size: 1.5rem;
+   bar. A link and not a heading: each screen has its own h1. */
+.app-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  margin-inline-end: auto;
+  color: var(--text);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  text-decoration: none;
+}
+.app-logo::before {
+  content: "";
+  inline-size: 18px;
+  block-size: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--wend-gradient);
+}
+@media (forced-colors: active) {
+  .app-logo::before { background: LinkText; forced-color-adjust: none; }
 }
 
 #app {
@@ -274,6 +288,16 @@
 .label-chip--lilac { --chip: #c3acff; }
 .label-chip--slate { --chip: #aab6c6; }
 
+/* The colors above are made for dark backgrounds: on white they reach 2:1 at best. These reach at
+   least 5.4:1 on a chip on a card. */
+[data-theme="light"] .label-chip { --chip: #475569; }
+[data-theme="light"] .label-chip--mint  { --chip: #095c45; }
+[data-theme="light"] .label-chip--cyan  { --chip: #0a626b; }
+[data-theme="light"] .label-chip--amber { --chip: #7a4f00; }
+[data-theme="light"] .label-chip--rose  { --chip: #a3213d; }
+[data-theme="light"] .label-chip--lilac { --chip: #5b3bb0; }
+[data-theme="light"] .label-chip--slate { --chip: #475569; }
+
 /* Card-front label row (board view). */
 .card-chip-labels { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 
@@ -326,12 +350,14 @@
   border-radius: 0.5rem;
 }
 
-/* ---- Undo toast (uses the design-system .toast-region / .toast component) ---- */
+/* ---- Toasts (the design-system .toast-region / .toast component) ---- */
+/* The region sits before #app in the page, so a positioned part of a screen would cover it. */
+.toast-region { z-index: var(--z-toast); }
 .toast { align-items: center; }
-.toast-message { flex: 1; }
+.toast-message { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .toast-action,
-.toast-dismiss { min-height: 44px; }
-.toast-dismiss { min-width: 44px; }
+.toast-dismiss { min-block-size: var(--control-height); }
+.toast-dismiss { min-inline-size: var(--control-height); }
 
 /* Checklist progress on a card chip: a quiet count pill + a thin decorative bar. */
 .card-checklist {
@@ -584,4 +610,87 @@
     max-width: 32rem;
     margin-inline: auto;
   }
+}
+
+/* ---- The "more actions" menu (js/menu.js) -------------------------------- */
+
+.menu-button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+.menu-button:hover { color: var(--text); background: var(--surface-4); }
+
+/* No display here: it would show the menu while it is closed. The margin puts back what the reset
+   removes, so a browser without anchor positioning shows the menu centered. */
+.menu {
+  inset: 0;
+  margin: auto;
+  inline-size: max-content;
+  min-inline-size: 11rem;
+  max-inline-size: min(20rem, calc(100vw - 2rem));
+  max-block-size: min(24rem, calc(100dvh - 2rem));
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--elevated-bg);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+/* popovertarget makes the button the anchor. When the menu fits on no side, it is centered. */
+@position-try --menu-centered {
+  position-area: none;
+  inset: 0;
+  margin: auto;
+}
+@supports (position-area: block-end) {
+  .menu {
+    inset: auto;
+    margin: 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --menu-centered;
+  }
+}
+.menu-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.menu-item {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.menu-item:hover { background: var(--surface-5); }
+
+/* ---- Screen headings ----------------------------------------------------- */
+
+/* Each screen's heading is an h1, which the design system makes 40 to 60 px. These are app screens. */
+.auth-heading,
+.account-heading,
+.boards-heading,
+.card-heading,
+.load-error-heading { font-size: var(--text-2xl); }
+.boards-heading { margin-block-end: var(--space-4); }
+.account-section-heading { font-size: var(--text-xl); }
+
+/* ---- Load error ---------------------------------------------------------- */
+
+.load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-block: var(--space-6);
 }

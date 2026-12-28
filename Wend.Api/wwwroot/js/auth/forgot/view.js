@@ -10,7 +10,7 @@ export function createForgotView(root) {
     const errors = state.errors ?? [];
     root.innerHTML = `
       <div class="auth-view">
-        <h2 class="auth-heading" tabindex="-1">Reset your password</h2>
+        <h1 class="auth-heading" tabindex="-1">Reset your password</h1>
         ${state.status === "sent" ? `
         <div class="auth-sent alert alert-success" tabindex="-1">
           <p>If that address has an account, we've sent it a link. The link lasts one hour.</p>

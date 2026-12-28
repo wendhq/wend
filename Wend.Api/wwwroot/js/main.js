@@ -10,6 +10,8 @@ import { createCardView } from "./card/view.js";
 import { createCardController } from "./card/controller.js";
 import { api } from "./api.js";
 import { createToast } from "./toast.js";
+import { setTitle } from "./title.js";
+import { renderLoadError } from "./load-error.js";
 import { createSettingsModel } from "./settings/model.js";
 import { createSettingsView } from "./settings/view.js";
 import { createSettingsController } from "./settings/controller.js";
@@ -39,107 +41,235 @@ const announce = createAnnouncer(document.getElementById("status"));
 const toast = createToast(document.getElementById("toast-region"));
 const app = document.getElementById("app");
 
-// A 401 mid-session is not a load failure to report — it is a session that ended, so the user goes
-// back to the login screen with the reason announced and focus on the heading. Anything else is a
-// genuine failure with no control to return focus to and no state to keep, so it is announced and
-// nothing else happens.
-function reportLoadFailure(error) {
-  if (error?.status === 401) showLogin("Your session expired — please sign in again.");
-  else announce("Couldn't load — please try again.");
+const SESSION_EXPIRED = "Your session expired. Please sign in again.";
+const ME_TIMEOUT_MS = 10_000;
+
+// Every screen has one h1 that takes focus, so this is a safe place when a toast is dismissed.
+function focusScreenHeading() {
+  app.querySelector("h1")?.focus();
 }
 
-// Each navigation mounts its module on a FRESH root element. The previous module's
-// delegated listeners are discarded with the old element — no cross-talk, no leaks.
+// A failure is both heard and seen.
+function reportFailure(message) {
+  announce(message);
+  toast.fail(message, { onDismissFocus: focusScreenHeading });
+}
+
+// 401 means the session ended, so "please try again" could never work.
+function reportSaveFailure(error, message) {
+  if (error?.status === 401) showLogin(SESSION_EXPIRED);
+  else reportFailure(message);
+}
+
+// Each navigation mounts its module on a FRESH root element. The previous module's delegated
+// listeners are discarded with the old element: no cross-talk, no leaks. isCurrent() turns false
+// once another screen is mounted, so a late answer can't replace the screen the user is on.
+let screen = 0;
 function mount(build) {
+  const mine = ++screen;
+  setTitle(); // plain "Wend" until the new screen knows its name
   app.replaceChildren();
   const root = document.createElement("div");
   app.append(root);
-  build(root);
+  build(root, () => mine === screen);
 }
 
-function showOverview(focusBoardId, focusInput = false) {
-  mount((root) => {
+// Loads a screen's model and handles everything that can go wrong around it.
+//   onLoaded(isRetry)  the data is on screen: place focus
+//   onMissing()        404: what the screen shows is gone
+//   onSignedOut()      401 on a load; the sign-in form when left out
+// Returns load() and saveFailed(error, message, afterReload), which the controller gets as
+// onSaveFailed. With afterReload the screen reloads first, so it shows what the server has, and then
+// afterReload() puts focus back. It may return a better message. Without it nothing is redrawn, so
+// typed text stays.
+function screenLoader(model, root, isCurrent, { onLoaded, onMissing, onSignedOut } = {}) {
+  async function load(isRetry = false) {
+    try {
+      await model.load();
+    } catch (error) {
+      loadFailed(error);
+      return;
+    }
+    if (!isCurrent()) return;
+    onLoaded?.(isRetry);
+    // The "Try again" button is gone by now. Don't leave focus on <body>.
+    if (isRetry && document.activeElement === document.body) focusScreenHeading();
+  }
+
+  function loadFailed(error) {
+    if (!isCurrent()) return;
+    if (error?.status === 401) return onSignedOut ? onSignedOut() : showLogin(SESSION_EXPIRED);
+    if (error?.status === 404 && onMissing) return onMissing();
+    setTitle();
+    renderLoadError(root, () => load(true));
+  }
+
+  async function saveFailed(error, message, afterReload) {
+    if (!isCurrent()) {
+      // The user moved on. The screen they are on finds out about a 401 by itself.
+      // A failed reload is no news there either: the save itself went through.
+      if (error?.status !== 401 && !error?.reload) reportFailure(message);
+      return;
+    }
+    if (error?.reload) return loadFailed(error); // the write was saved, the reload was not
+    // Something is gone. If it is this screen's own card or board, leave the screen and say so.
+    if (error?.status === 404 && !afterReload) {
+      const reloadError = await model.load().then(() => null, (e) => e);
+      if (reloadError?.status === 404) return loadFailed(reloadError);
+    }
+    if (error?.status === 401 || !afterReload) return reportSaveFailure(error, message);
+    try {
+      await model.load();
+    } catch (reloadError) {
+      return loadFailed(reloadError);
+    }
+    reportFailure((isCurrent() && afterReload()) || message);
+  }
+
+  return { load, saveFailed };
+}
+
+function showOverview(focusBoardId, focusHeading = false) {
+  mount((root, isCurrent) => {
     const model = createBoardsModel();
     const view = createBoardsView(root);
-    createBoardsController(model, view, announce, { onOpen: showBoard });
-    // After (re)load, return focus to the board we came back from — but not on first paint.
-    model.load().then(() => {
-      if (focusBoardId) view.focusOpen(focusBoardId);
-      else if (focusInput) view.focusNewBoardInput();
-    }).catch(reportLoadFailure);
+    const loader = screenLoader(model, root, isCurrent, {
+      // After (re)load, return focus to the board we came back from, but not on first paint.
+      onLoaded: () => {
+        if (focusBoardId) view.focusOpen(focusBoardId);
+        else if (focusHeading) view.focusHeading();
+      },
+    });
+    createBoardsController(model, view, announce, { onOpen: showBoard, onSaveFailed: loader.saveFailed });
+    model.subscribe(() => { if (isCurrent()) setTitle("Boards"); });
+    loader.load();
   });
 }
 
 function showBoard(boardId, focusCardId) {
-  mount((root) => {
+  mount((root, isCurrent) => {
     const model = createBoardModel(boardId);
     const view = createBoardView(root);
+    const loader = screenLoader(model, root, isCurrent, {
+      onLoaded: () => {
+        if (focusCardId) view.focusCard(focusCardId);
+        else view.focusHeading();
+      },
+      onMissing: () => {
+        showOverview(null, true);
+        reportFailure("That board no longer exists.");
+      },
+    });
     createBoardController(model, view, announce, {
       onBack: () => showOverview(boardId),
       onOpenCard: (cardId) => showCard(cardId, boardId),
+      onSaveFailed: loader.saveFailed,
     });
-    model.load().then(() => {
-      if (focusCardId) view.focusCard(focusCardId);
-      else view.focusHeading();
-    }).catch(reportLoadFailure);
+    model.subscribe((board) => { if (isCurrent()) setTitle(board.title); });
+    loader.load();
   });
 }
 
 function showCard(cardId, boardId, focusItemId) {
-    mount((root) => {
-        const model = createCardModel(cardId);
-        const view = createCardView(root);
-        createCardController(model, view, announce, {
-            onBack: () => showBoard(boardId, cardId), // return → focus the card we opened
-            onDeleted: (deletedId, title) => {
-                showBoard(boardId); // card is gone → back to the board, focus the heading
-                toast.show({
-                    message: `Deleted: ${title}`,
-                    actionLabel: "Undo",
-                    onAction: () => undoDelete(deletedId, title, boardId),
-                    onDismissFocus: () => document.querySelector(".board-heading")?.focus(),
-                });
-                announce(`Deleted: ${title}. Undo available.`);
-            },
-            onItemDeleted: (itemId, text) => {
-                toast.show({
-                    message: `Deleted: ${text}`,
-                    actionLabel: "Undo",
-                    onAction: () => undoItemDelete(itemId, text, cardId, boardId),
-                    onDismissFocus: () => document.querySelector(".item-form input")?.focus(),
-                    ariaLabel: "Deleted checklist item",
-                });
-                announce(`Deleted: ${text}. Undo available.`);
-            },
-        });
-        model.load().then(() => {
-            if (focusItemId) view.focusItem(focusItemId);
-            else view.focusHeading();
-        }).catch(reportLoadFailure);
+  mount((root, isCurrent) => {
+    const model = createCardModel(cardId);
+    const view = createCardView(root);
+    const loader = screenLoader(model, root, isCurrent, {
+      onLoaded: () => {
+        if (focusItemId) view.focusItem(focusItemId);
+        else view.focusHeading();
+      },
+      onMissing: () => {
+        showBoard(boardId);
+        reportFailure("That card no longer exists.");
+      },
     });
+    createCardController(model, view, announce, {
+      onBack: () => showBoard(boardId, cardId), // return → focus the card we opened
+      onDeleted: (deletedId, title) => {
+        if (signedOut()) return; // the title must not show on the sign-in screen
+        if (isCurrent()) showBoard(boardId); // card is gone → back to the board, focus the heading
+        offerUndo(deletedId, title, boardId);
+        announce(`Deleted: ${title}. Undo available.`);
+      },
+      onItemDeleted: (itemId, text) => {
+        if (signedOut()) return;
+        offerItemUndo(itemId, text, cardId, boardId);
+        announce(`Deleted: ${text}. Undo available.`);
+      },
+      onSaveFailed: loader.saveFailed,
+    });
+    model.subscribe((card) => { if (isCurrent()) setTitle(card.title); });
+    loader.load();
+  });
+}
+
+// The toast is the only way back, so a failed Undo offers it again.
+function offerUndo(cardId, title, boardId) {
+  toast.show({
+    message: `Deleted: ${title}`,
+    actionLabel: "Undo",
+    onAction: () => undoDelete(cardId, title, boardId),
+    onDismissFocus: focusScreenHeading,
+  });
+}
+
+function offerItemUndo(itemId, text, cardId, boardId) {
+  toast.show({
+    message: `Deleted: ${text}`,
+    actionLabel: "Undo",
+    onAction: () => undoItemDelete(itemId, text, cardId, boardId),
+    onDismissFocus: () => {
+      const input = document.querySelector(".item-form input");
+      if (input) input.focus();
+      else focusScreenHeading();
+    },
+    ariaLabel: "Deleted checklist item",
+  });
+}
+
+// what: "card" or "item". offerAgain shows the Undo toast once more, because pressing Undo closed it.
+function undoFailed(error, what, offerAgain) {
+  if (signedOut()) return;
+  const gone = error?.status === 404;
+  if (!gone && error?.status !== 401) {
+    offerAgain();
+    if (document.activeElement === document.body) document.querySelector(".toast-action").focus();
+  }
+  reportSaveFailure(error, gone
+    ? `Couldn't restore the ${what}. It no longer exists.`
+    : `Couldn't restore the ${what}. Please try again.`);
 }
 
 async function undoDelete(cardId, title, boardId) {
-    try {
-        await api(`/api/cards/${cardId}/restore`, { method: "POST" });
-        announce(`Restored: ${title}.`);
-        showBoard(boardId, cardId); // re-mount the board and focus the restored card
-    } catch {
-        announce("Couldn't restore the card — please try again.");
-    }
+  const startedOn = screen;
+  try {
+    await api(`/api/cards/${cardId}/restore`, { method: "POST" });
+    if (signedOut()) return;
+    announce(`Restored: ${title}.`);
+    if (screen === startedOn) showBoard(boardId, cardId); // re-mount the board and focus the restored card
+  } catch (error) {
+    // Signed out or moved on while it was on its way: a 401 is no news there.
+    if (screen !== startedOn && error?.status === 401) return;
+    undoFailed(error, "card", () => offerUndo(cardId, title, boardId));
+  }
 }
 
 // The toast outlives navigation, so undo RE-MOUNTS the task view from wherever we are
-// (mirrors undoDelete's navigate-on-undo) and focuses the restored item — focusItem opens
+// (mirrors undoDelete's navigate-on-undo) and focuses the restored item. focusItem opens
 // the Done strip first if the item came back checked.
 async function undoItemDelete(itemId, text, cardId, boardId) {
-    try {
-        await api(`/api/checklist-items/${itemId}/restore`, { method: "POST" });
-        announce(`Restored: ${text}.`);
-        showCard(cardId, boardId, itemId);
-    } catch {
-        announce("Couldn't restore the item — please try again.");
-    }
+  const startedOn = screen;
+  try {
+    await api(`/api/checklist-items/${itemId}/restore`, { method: "POST" });
+    if (signedOut()) return;
+    announce(`Restored: ${text}.`);
+    if (screen === startedOn) showCard(cardId, boardId, itemId);
+  } catch (error) {
+    // Signed out or moved on while it was on its way: a 401 is no news there.
+    if (screen !== startedOn && error?.status === 401) return;
+    undoFailed(error, "item", () => offerItemUndo(itemId, text, cardId, boardId));
+  }
 }
 
 function showSettings() {
@@ -150,6 +280,7 @@ function showSettings() {
       onBack: () => showOverview(null, true),
       onAccount: showAccount,
     });
+    setTitle("Settings");
     view.focusHeading(); // house pattern: mounting focuses the screen's heading
   });
 }
@@ -160,20 +291,32 @@ function showSettings() {
 // signed-out visitor and 401s on first use. The cost is no deep link, and a refresh landing on the
 // board overview: the same trade Settings already makes.
 function showAccount() {
-  mount((root) => {
+  mount((root, isCurrent) => {
     const model = createAccountModel();
     const view = createAccountView(root);
     createAccountController(model, view, announce, { onBack: showSettings });
-    model.load().catch(reportLoadFailure);
+    model.subscribe(() => { if (isCurrent()) setTitle("Account"); });
+    screenLoader(model, root, isCurrent).load();
   });
 }
 document.getElementById("settings-link").addEventListener("click", showSettings);
+
+// Inside the app the wordmark goes to the boards without a page load, which would take a running Undo
+// with it. Signed out, it is an ordinary link.
+document.querySelector(".app-logo").addEventListener("click", (e) => {
+  if (signedOut() || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  showOverview(null, true);
+});
 
 // index.html's header belongs to the signed-in app. Left visible on an auth screen, Settings is a
 // trap: it mounts the boards settings over the auth screen, and its Back goes to the board
 // overview, which 401s. Both controls also sit between the skip link and the form the user came
 // for. They start hidden in index.html; the gate reveals them and every auth screen re-hides them.
 const APP_CHROME = ["settings-link", "logout-link"];
+
+// The header has "Sign out" only while someone is signed in.
+const signedOut = () => document.getElementById("logout-link").hidden;
 
 function hideAppChrome() {
   for (const id of APP_CHROME) document.getElementById(id).hidden = true;
@@ -186,9 +329,13 @@ function showAppChrome() {
 async function signOut() {
   try {
     await api("/api/auth/logout", { method: "POST" });
-  } catch {
-    // The session may already be gone — that is the state we were heading for anyway. Moving the
-    // user to the login screen is what matters, so this failure changes nothing.
+  } catch (error) {
+    // 401: the session was already gone, which is where we were heading. Anything else means it may
+    // still be open, so don't claim otherwise.
+    if (error?.status !== 401) {
+      reportFailure("Couldn't sign you out. Check your connection, then try again.");
+      return;
+    }
   }
   showLogin("You're signed out.");
 }
@@ -196,13 +343,15 @@ document.getElementById("logout-link").addEventListener("click", signOut);
 
 function showLogin(reason) {
   hideAppChrome();
+  toast.dismissAll(); // a card title in an Undo toast must not stay behind on a shared computer
   mount((root) => {
+    setTitle("Sign in");
     const model = createLoginModel();
     const view = createLoginView(root);
     createLoginController(model, view, announce, {
       onSignedIn: () => {
         showAppChrome();
-        showOverview(null, true); // focus the new-board input: the first thing to do here
+        showOverview(null, true);
       },
     });
     // Focus the screen the user has just been moved to, whether they asked to come here or were
@@ -225,12 +374,13 @@ function showReset() {
   history.replaceState(null, "", "/reset-password");
 
   mount((root) => {
+    setTitle("Set a new password");
     const model = createResetModel();
     const view = createResetView(root);
     createResetController(model, view, announce, {
       userId,
       code,
-      onDone: () => showLogin("Your password has been changed — please sign in."),
+      onDone: () => showLogin("Your password has been changed. Please sign in."),
     });
   });
 }
@@ -238,6 +388,7 @@ function showReset() {
 function showForgot() {
   hideAppChrome();
   mount((root) => {
+    setTitle("Reset your password");
     const model = createForgotModel();
     const view = createForgotView(root);
     createForgotController(model, view, announce);
@@ -247,6 +398,7 @@ function showForgot() {
 function showRegister() {
   hideAppChrome();
   mount((root) => {
+    setTitle("Create your account");
     const model = createRegisterModel();
     const view = createRegisterView(root);
     createRegisterController(model, view, announce);
@@ -265,6 +417,7 @@ function showVerify() {
   history.replaceState(null, "", "/verify");
 
   mount((root) => {
+    setTitle("Confirm your address");
     const model = createVerifyModel();
     const view = createVerifyView(root);
     createVerifyController(model, view, announce, { userId, code });
@@ -286,16 +439,33 @@ function showConfirmEmailChange() {
   history.replaceState(null, "", "/confirm-email-change");
 
   mount((root) => {
+    setTitle("Confirm your new address");
     const model = createConfirmEmailModel();
     const view = createConfirmEmailView(root);
     createConfirmEmailController(model, view, announce, { userId, newEmail, code });
   });
 }
 
+// The gate: one call decides between the app and the login screen. /me answering 401 here is an
+// ordinary expected outcome, not an error to report. Until it answers, only the header shows. No
+// answer in ten seconds counts as a failed load.
+function showHome() {
+  mount((root, isCurrent) => {
+    const me = { load: () => api("/api/auth/me", { signal: AbortSignal.timeout(ME_TIMEOUT_MS) }) };
+    screenLoader(me, root, isCurrent, {
+      onLoaded: (isRetry) => {
+        showAppChrome();
+        showOverview(null, isRetry); // first paint: no forced focus, the skip link is available
+      },
+      onSignedOut: () => showLogin(),
+    }).load();
+  });
+}
+
 // The server renders the SPA shell for every non-API path, so the client owns routing. Auth screens
 // are reached by URL because an emailed link has to land somewhere, and because /login has to be
 // linkable from the register and verify screens.
-async function boot() {
+function boot() {
   switch (location.pathname) {
     case "/register": showRegister(); return;
     case "/verify": showVerify(); return;
@@ -304,17 +474,7 @@ async function boot() {
     case "/reset-password": showReset(); return;
     case "/confirm-email-change": showConfirmEmailChange(); return;
   }
-
-  // The gate: one call decides between the app and the login screen. /me answering 401 here is an
-  // ordinary expected outcome, not an error to report.
-  try {
-    await api("/api/auth/me");
-    showAppChrome();
-    showOverview(); // first paint: no forced focus, skip link is available
-  } catch (error) {
-    if (error?.status === 401) showLogin();
-    else announce("Couldn't load — please try again.");
-  }
+  showHome();
 }
 
 boot();
