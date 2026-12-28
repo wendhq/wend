@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Wend.Core;
@@ -81,6 +82,24 @@ public class IdentityConfigurationTests
         });
 
         Assert.That(result.Errors.Select(e => e.Code), Is.EqualTo(new[] { "DuplicateEmail" }));
+    }
+
+    [Test]
+    public async Task A_write_refused_by_any_other_index_is_not_reported_as_a_taken_address()
+    {
+        var db = _scope.ServiceProvider.GetRequiredService<WendDbContext>();
+        var firstId = await TestUsers.SeedAsync(db, "first@example.test");
+        // Forget the first user, or the context refuses the shared id before the database sees it.
+        db.ChangeTracker.Clear();
+        var second = NewUser("second@example.test");
+        second.Id = firstId;
+        db.Users.Add(second);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => AccountWrites.ReportTakenAddressAsync(async () =>
+        {
+            await db.SaveChangesAsync();
+            return IdentityResult.Success;
+        }));
     }
 
     // Not async: there is nothing to await here, and an async method without an await is a
