@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using Wend.Core;
 
 namespace Wend.Tests;
@@ -95,11 +96,14 @@ public class IdentityConfigurationTests
         second.Id = firstId;
         db.Users.Add(second);
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => AccountWrites.ReportTakenAddressAsync(async () =>
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => AccountWrites.ReportTakenAddressAsync(async () =>
         {
             await db.SaveChangesAsync();
             return IdentityResult.Success;
         }));
+
+        // The primary key, and not some other refusal that would let this pass for the wrong reason.
+        Assert.That((ex.InnerException as PostgresException)?.ConstraintName, Is.EqualTo("PK_AspNetUsers"));
     }
 
     // Not async: there is nothing to await here, and an async method without an await is a
