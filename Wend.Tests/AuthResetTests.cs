@@ -223,7 +223,7 @@ public class AuthResetTests
     // Two wrong guesses leave a count and no lockout, five leave a lockout and no count.
     [TestCase(2, 2, false)]
     [TestCase(5, 0, true)]
-    public async Task A_successful_reset_clears_the_lockout(
+    public async Task A_successful_reset_clears_the_count_and_the_lockout(
         int wrongGuesses, int leavesCount, bool leavesLockout)
     {
         var (userId, code) = await ArrangeResetLink("locked@example.test");
