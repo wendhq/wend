@@ -297,9 +297,8 @@ public static class AuthEndpoints
             {
                 // Still 204: the password genuinely changed, and telling the user otherwise would
                 // send them round the loop for nothing. The degraded outcome is that their next
-                // request 401s and they sign in again with the new password, which works. Same rule
-                // /reset-password applies to a failed lockout clear. Type name only, never a
-            // message: an exception message can carry data.
+                // request 401s and they sign in again with the new password, which works. Type name
+                // only, never a message: an exception message can carry data.
                 loggerFactory.CreateLogger("Wend.Api.AuthEndpoints")
                     .LogWarning("Password changed but the session was not refreshed: {Error}",
                         ex.GetType().Name);
@@ -389,7 +388,7 @@ public static class AuthEndpoints
 
             var newEmail = req.NewEmail?.Trim() ?? "";
             // Captured BEFORE the write, because the notice has to name the address that is losing
-            // the account and `user` is mutated in place two lines further down.
+            // the account and `user` is mutated in place by it.
             var oldEmail = user.Email!;
 
             string token;

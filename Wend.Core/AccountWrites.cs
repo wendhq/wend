@@ -87,7 +87,12 @@ public class AccountWrites(WendDbContext db, IOptions<IdentityOptions> options)
             return await write();
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                // The address is both the email and the user name, so either index can refuse it.
+                // Any other index is a bug, and has to surface as one.
+                ConstraintName: "EmailIndex" or "UserNameIndex",
+            })
         {
             // No address in the description: callers read the code, and it must never be logged.
             return IdentityResult.Failed(new IdentityErrorDescriber().DuplicateEmail(""));

@@ -60,16 +60,18 @@ public class IdentityConfigurationTests
         Assert.That(result.Succeeded, Is.False);
     }
 
-    [Test]
-    public async Task An_address_the_database_refuses_is_reported_as_taken()
+    // One index each, so both are shown to refuse the address on their own.
+    [TestCase("SECOND@EXAMPLE.TEST", "TAKEN@EXAMPLE.TEST")]
+    [TestCase("TAKEN@EXAMPLE.TEST", "SECOND@EXAMPLE.TEST")]
+    public async Task An_address_the_database_refuses_is_reported_as_taken(
+        string normalizedUserName, string normalizedEmail)
     {
         var db = _scope.ServiceProvider.GetRequiredService<WendDbContext>();
         await TestUsers.SeedAsync(db, "taken@example.test");
-        // Straight through the context, past Identity's own lookup. Only the email is shared, so it
-        // is the index on that column that has to refuse it.
+        // Straight through the context, past Identity's own lookup.
         var second = NewUser("second@example.test");
-        second.NormalizedUserName = "SECOND@EXAMPLE.TEST";
-        second.NormalizedEmail = "TAKEN@EXAMPLE.TEST";
+        second.NormalizedUserName = normalizedUserName;
+        second.NormalizedEmail = normalizedEmail;
         db.Users.Add(second);
 
         var result = await AccountWrites.ReportTakenAddressAsync(async () =>

@@ -223,6 +223,26 @@ public class AuthResetTests
     }
 
     [Test]
+    public async Task A_refused_reset_leaves_the_lockout_in_place()
+    {
+        var (userId, _) = await ArrangeResetLink("locked@example.test");
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            await _client.PostAsJsonAsync("/api/auth/login",
+                new { email = "locked@example.test", password = "wrong wrong wrong wrong" });
+        }
+        var lockedUntil = (await Reload("locked@example.test")).LockoutEnd;
+        Assert.That(lockedUntil, Is.Not.Null, "arrange failed");
+
+        var response = await Reset(userId, "bm90LWEtcmVhbC10b2tlbg", NewPassword);
+
+        // The endpoint clears the lockout on the loaded user before Identity looks at the token, so
+        // this holds only as long as nothing saves that user after a refusal.
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That((await Reload("locked@example.test")).LockoutEnd, Is.EqualTo(lockedUntil));
+    }
+
+    [Test]
     public async Task Resetting_does_not_confirm_an_unconfirmed_address()
     {
         // Unreachable through forgot-password, which never mints a reset token for an unconfirmed
