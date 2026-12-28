@@ -1,14 +1,19 @@
 import { escapeHtml } from "../escape.js";
 import { formatDate } from "../text.js";
 import { getPrefs, getSelectedListId } from "../prefs.js";
+import { icon } from "/design-system/components/icons.js";
+import { renderMenu, bindMenus, isMenuOpen } from "../menu.js";
+import { renderAddForm, bindAddForms, focusAddForm, takeDrafts, putDrafts } from "../add-form.js";
+import { activeCards } from "./arrange.js";
 
-// Renders one board's view: back link, title, add-list form, each list with its move/rename/delete
-// controls, its ACTIVE cards (a leading done checkbox + label chips + move controls), a collapsible
-// per-list Done strip (that list's completed cards, each with an un-check), and an add-card form.
-// "Done" is a render grouping on completedAt; per-list collapse state lives here (ui.doneOpenLists).
+// Renders one board: back link, title and "Add list" on one row, the list switcher for small screens,
+// and the row of lists. Each list has a menu, its active cards (each with a menu), a collapsible Done
+// strip and "Add card". The whole board is redrawn after every change, so paint() carries over what a
+// redraw would lose: typed text, the caret and how far the row of lists is scrolled.
 export function createBoardView(root) {
   let lastBoard = null;
   const ui = { doneOpenLists: new Set(), renamingId: null, selectedListId: null };
+  const wide = matchMedia("(min-width: 768px)"); // the same step as in app.css
 
   function render(board) {
     lastBoard = board;
@@ -16,266 +21,285 @@ export function createBoardView(root) {
   }
 
   function paint() {
-    const board = lastBoard;
-    const lists = board.lists;
-    // Resolve the mobile switcher's current list: keep a valid selection, else the remembered
-    // one (validated), else the first list. Self-heals when the selected list is deleted.
+    const { id, title, lists } = lastBoard;
+    // Resolve the switcher's current list: keep a valid selection, else the remembered one, else the
+    // first list. Self-heals when the selected list is deleted.
     const validIds = new Set(lists.map((l) => l.id));
     if (!validIds.has(ui.selectedListId)) {
-      const remembered = getSelectedListId(board.id);
+      const remembered = getSelectedListId(id);
       ui.selectedListId = validIds.has(remembered) ? remembered : (lists[0]?.id ?? null);
     }
-    const labelsById = new Map((board.labels ?? []).map((l) => [l.id, l]));
-    const prefs = getPrefs();
 
-    // Soft-tint chips for a card's labels (skips ids missing from the palette).
-    const labelChips = (ids) =>
-        (ids ?? [])
-            .map((id) => labelsById.get(id))
-            .filter(Boolean)
-            .map((l) => `<span class="label-chip label-chip--${l.colour}">${escapeHtml(l.name)}</span>`)
-            .join("");
+    const drafts = takeDrafts(root);
+    const scrollLeft = root.querySelector(".board-scroller")?.scrollLeft ?? 0;
 
-    const cardAria = (c) => {
-      const names = (c.labelIds ?? []).map((id) => labelsById.get(id)).filter(Boolean).map((l) => l.name);
-      const progress = c.checklistTotal ? `, ${c.checklistDone} of ${c.checklistTotal} done` : "";
-      return `Open card: ${c.title}${names.length ? `, labels: ${names.join(", ")}` : ""}${progress}`;
-    };
+    root.innerHTML = `
+      <div class="board-view">
+        <button type="button" class="btn btn-ghost back-link" data-action="back">← Boards</button>
+        <div class="board-top">
+          <h1 class="board-heading" tabindex="-1">${escapeHtml(title)}</h1>
+          ${renderAddForm({ key: "list", action: "create", buttonText: "Add list", buttonName: "Add list", inputName: "New list name" })}
+        </div>
+        ${lists.length ? `${renderSwitcher(lists)}
+        <div class="board-scroller"><ul class="list-columns">${lists.map(renderList).join("")}</ul></div>`
+          : `<p class="empty">No lists yet. Add one to get started, for example "To do".</p>`}
+      </div>`;
 
-    const items = lists.length
-        ? lists
-            .map((l, i) => {
-              const first = i === 0;
-              const last = i === lists.length - 1;
-              const activeCards = (l.cards ?? []).filter((c) => !c.completedAt);
-              const otherLists = lists.filter((t) => t.id !== l.id);
-              const moveOptions = otherLists
-                  .map((t) => `<option value="${t.id}">${escapeHtml(t.title)}</option>`)
-                  .join("");
-              const cards = activeCards
-                  .map((c, ci) => {
-                    const chips = labelChips(c.labelIds);
-                    const firstCard = ci === 0;
-                    const lastCard = ci === activeCards.length - 1;
-                    return `
-            <li class="card-item" data-card-id="${c.id}" data-list-id="${l.id}">
-              <div class="card-row">
-                ${prefs.showCardDone ? `<input type="checkbox" class="card-done-toggle" data-action="toggle-done" data-card-id="${c.id}"
-                  aria-label="Mark done: ${escapeHtml(c.title)}" />` : ""}
-                <button class="card-chip" data-action="open-card" data-card-id="${c.id}"
-                  aria-label="${escapeHtml(cardAria(c))}">
-                  ${chips ? `<span class="card-chip-labels">${chips}</span>` : ""}
-                  <span class="card-title">${escapeHtml(c.title)}</span>
-                  ${c.dueDate ? `<span class="card-due">${formatDate(c.dueDate)}</span>` : ""}
-                  ${c.checklistTotal ? `<span class="card-checklist">☑ ${c.checklistDone}/${c.checklistTotal}</span>
-                  <span class="card-progress" aria-hidden="true"><span class="card-progress-fill" style="width:${Math.round((c.checklistDone / c.checklistTotal) * 100)}%"></span></span>` : ""}
-                </button>
-              </div>
-              <div class="card-actions">
-                <button data-action="card-up" data-card-id="${c.id}" ${firstCard ? "disabled" : ""}
-                  aria-label="Move card up: ${escapeHtml(c.title)}">▲</button>
-                <button data-action="card-down" data-card-id="${c.id}" ${lastCard ? "disabled" : ""}
-                  aria-label="Move card down: ${escapeHtml(c.title)}">▼</button>
-                <select class="card-move-to" data-action="card-move-to" data-card-id="${c.id}"
-                  aria-label="Move card to another list: ${escapeHtml(c.title)}" ${otherLists.length ? "" : "disabled"}>
-                  <option value="" selected disabled>Move to…</option>
-                  ${moveOptions}
-                </select>
-              </div>
+    updateScroller();
+    const scroller = root.querySelector(".board-scroller");
+    if (scroller) scroller.scrollLeft = scrollLeft;
+    putDrafts(root, drafts);
+  }
+
+  // The row of lists only scrolls from 768 px. There it needs a tab stop and a name, so it can be
+  // scrolled with the keyboard. Below that a tab stop would do nothing.
+  function updateScroller() {
+    const scroller = root.querySelector(".board-scroller");
+    if (!scroller) return;
+    const attributes = { tabindex: "0", role: "region", "aria-label": "Lists" };
+    for (const [name, value] of Object.entries(attributes)) {
+      if (wide.matches) scroller.setAttribute(name, value);
+      else scroller.removeAttribute(name);
+    }
+  }
+  function onWidthChange() {
+    if (root.isConnected) updateScroller();
+    else wide.removeEventListener("change", onWidthChange); // the user left this screen
+  }
+  wide.addEventListener("change", onWidthChange);
+
+  function renderSwitcher(lists) {
+    const options = lists
+      .map((l) => `<option value="${l.id}"${l.id === ui.selectedListId ? " selected" : ""}>${escapeHtml(l.title)}</option>`)
+      .join("");
+    return `
+        <div class="list-switcher-row">
+          <label class="list-switcher-label" for="list-switcher">List</label>
+          <select class="select list-switcher" id="list-switcher" data-action="switch-list">${options}</select>
+        </div>`;
+  }
+
+  function renderList(list, index, lists) {
+    const cards = activeCards(list);
+    const data = { listId: list.id };
+    const head = ui.renamingId === list.id
+      ? `<form class="rename-form" data-action="save-list-rename" data-list-id="${list.id}">
+              <input class="input" name="text" data-draft="rename-${list.id}" value="${escapeHtml(list.title)}"
+                aria-label="List name" maxlength="200" required />
+              <button type="submit" class="btn btn-primary">Save</button>
+            </form>`
+      : `<h2 id="list-${list.id}-title" class="list-title" tabindex="-1">${escapeHtml(list.title)}</h2>
+            <span class="list-count">${cards.length}<span class="visually-hidden"> ${cards.length === 1 ? "card" : "cards"}</span></span>
+            ${renderMenu({
+              id: `menu-list-${list.id}`,
+              name: `More actions: ${list.title}`,
+              items: [
+                { action: "list-rename", label: "Rename", data },
+                index > 0 && { action: "list-left", label: "Move left", data },
+                index < lists.length - 1 && { action: "list-right", label: "Move right", data },
+                { action: "list-delete", label: "Delete", data },
+              ],
+            })}`;
+    return `
+        <li class="list-card${list.id === ui.selectedListId ? " is-current" : ""}" data-list-id="${list.id}"
+          role="group" aria-label="${escapeHtml(list.title)}">
+          <div class="list-head">${head}</div>
+          <ul class="card-list">${cards.map((card, i) => renderCard(card, i, cards, list, lists)).join("")}</ul>
+          ${renderDoneStrip(list)}
+          ${renderAddForm({
+            key: `card-${list.id}`,
+            action: "create-card",
+            data: `data-list-id="${list.id}"`,
+            buttonText: "Add card",
+            buttonName: `Add card to ${list.title}`,
+            inputName: `New card in ${list.title}`,
+          })}
+        </li>`;
+  }
+
+  // In the board's own label order: the API sends labelIds in no fixed order, so they would jump around.
+  function labelsOf(card) {
+    return (lastBoard.labels ?? []).filter((label) => card.labelIds?.includes(label.id));
+  }
+
+  function cardName(card, labels) {
+    const due = card.dueDate ? `, due ${formatDate(card.dueDate)}` : "";
+    const names = labels.length ? `, labels: ${labels.map((l) => l.name).join(", ")}` : "";
+    const progress = card.checklistTotal ? `, ${card.checklistDone} of ${card.checklistTotal} done` : "";
+    return `Open card: ${card.title}${due}${names}${progress}`;
+  }
+
+  function renderCard(card, index, cards, list, lists) {
+    const labels = labelsOf(card);
+    const chips = labels
+      .map((l) => `<span class="label-chip label-chip--${l.colour}">${escapeHtml(l.name)}</span>`)
+      .join("");
+    const due = card.dueDate
+      ? `<span class="card-due">${icon("calendar", { size: 14 })}${formatDate(card.dueDate)}</span>` : "";
+    const progress = card.checklistTotal
+      ? `<span class="card-checklist">${icon("check", { size: 14 })}${card.checklistDone}/${card.checklistTotal}</span>
+                <span class="card-progress"><span class="card-progress-fill" style="width:${Math.round((card.checklistDone / card.checklistTotal) * 100)}%"></span></span>` : "";
+    const data = { cardId: card.id };
+    return `
+            <li class="card-item" data-card-id="${card.id}" data-list-id="${list.id}">
+              ${getPrefs().showCardDone ? `<label class="card-done-hit">
+                <input type="checkbox" class="card-done-toggle" data-action="toggle-done" data-card-id="${card.id}"
+                  aria-label="Mark done: ${escapeHtml(card.title)}" />
+              </label>` : ""}
+              <button type="button" class="card-chip" data-action="open-card" data-card-id="${card.id}"
+                aria-label="${escapeHtml(cardName(card, labels))}">
+                ${chips ? `<span class="card-chip-labels">${chips}</span>` : ""}
+                <span class="card-title">${escapeHtml(card.title)}</span>
+                ${due || progress ? `<span class="card-facts">${due}${progress}</span>` : ""}
+              </button>
+              ${renderMenu({
+                id: `menu-card-${card.id}`,
+                name: `More actions: ${card.title}`,
+                items: [
+                  index > 0 && { action: "card-up", label: "Move up", data },
+                  index < cards.length - 1 && { action: "card-down", label: "Move down", data },
+                  ...lists.filter((l) => l.id !== list.id).map((l) => ({
+                    action: "card-move-to", label: `Move to ${l.title}`, data: { cardId: card.id, listId: l.id },
+                  })),
+                  { action: "card-done", label: "Mark as done", data },
+                ],
+              })}
             </li>`;
-                  })
-                  .join("");
-              const doneCards = (l.cards ?? []).filter((c) => c.completedAt);
-              const doneOpen = ui.doneOpenLists.has(l.id);
-              const doneStrip = doneCards.length ? `
-          <div class="done-strip">
-            <button type="button" class="done-toggle" data-action="toggle-list-done" data-list-id="${l.id}"
-              aria-expanded="${doneOpen ? "true" : "false"}">✓ Done (${doneCards.length})</button>
-            ${doneOpen ? `<ul class="done-items">${doneCards
-                .map((c) => `
+  }
+
+  function renderDoneStrip(list) {
+    const done = (list.cards ?? []).filter((c) => c.completedAt);
+    if (!done.length) return "";
+    const open = ui.doneOpenLists.has(list.id);
+    const rows = done.map((c) => `
               <li class="done-item-row" data-card-id="${c.id}">
                 <label class="checklist-done-label">
                   <input type="checkbox" data-action="toggle-done" data-card-id="${c.id}" checked
                     aria-label="Mark not done: ${escapeHtml(c.title)}" />
                   <span class="done-item-text">${escapeHtml(c.title)}</span>
                 </label>
-              </li>`)
-                .join("")}</ul>` : ""}
-          </div>` : "";
-              return `
-        <li class="list-card${l.id === ui.selectedListId ? " is-current" : ""}" data-list-id="${l.id}" role="group" aria-labelledby="list-${l.id}-title">
-          <h2 id="list-${l.id}-title" class="list-title">${escapeHtml(l.title)}</h2>
-          ${ui.renamingId === l.id
-            ? `<form class="rename-form" data-action="save-list-rename" data-id="${l.id}">
-                <input name="text" value="${escapeHtml(l.title)}" aria-label="List name" maxlength="200" required />
-                <button type="submit">Save</button>
-              </form>`
-            : `<div class="list-actions">
-            <button data-action="move-left" data-id="${l.id}" ${first ? "disabled" : ""}
-              aria-label="Move list left: ${escapeHtml(l.title)}">◀</button>
-            <button data-action="move-right" data-id="${l.id}" ${last ? "disabled" : ""}
-              aria-label="Move list right: ${escapeHtml(l.title)}">▶</button>
-            <button data-action="rename" data-id="${l.id}"
-              aria-label="Rename list: ${escapeHtml(l.title)}">Rename</button>
-            <button data-action="delete" data-id="${l.id}"
-              aria-label="Delete list: ${escapeHtml(l.title)}">Delete</button>
-          </div>`}
-          <ul class="card-list">${cards}</ul>
-          ${doneStrip}
-          <form class="card-form" data-action="create-card" data-list-id="${l.id}">
-            <input name="title" aria-label="Add a card to ${escapeHtml(l.title)}" placeholder="Add a card…" required />
-            <button type="submit">Add</button>
-          </form>
-        </li>`;
-            })
-            .join("")
-        : `<li class="empty">No lists yet — add one above.</li>`;
-
-    const switcher = lists.length ? `
-        <div class="list-switcher-row">
-          <label class="list-switcher-label" for="list-switcher">List</label>
-          <select class="list-switcher" id="list-switcher" data-action="switch-list">
-            ${lists.map((l) => `<option value="${l.id}"${l.id === ui.selectedListId ? " selected" : ""}>${escapeHtml(l.title)}</option>`).join("")}
-          </select>
-        </div>` : "";
-
-    root.innerHTML = `
-      <div class="board-view">
-        <button class="back-link" data-action="back">← Boards</button>
-        <h1 class="board-heading" tabindex="-1">${escapeHtml(board.title)}</h1>
-        <form class="list-form" data-action="create">
-          <input name="title" aria-label="New list name" placeholder="New list…" required />
-          <button type="submit">Add list</button>
-        </form>
-        ${switcher}
-        <ul class="list-columns">${items}</ul>
-      </div>`;
+              </li>`).join("");
+    return `
+          <div class="done-strip">
+            <button type="button" class="done-toggle" data-action="toggle-list-done" data-list-id="${list.id}"
+              aria-expanded="${open}">✓ Done (${done.length})</button>
+            ${open ? `<ul class="done-items">${rows}</ul>` : ""}
+          </div>`;
   }
 
-  function focusHeading() {
-    root.querySelector(".board-heading")?.focus();
+  // ---- Focus ----
+
+  // Every helper goes through here. Answers false when there is nothing to focus. A save that lands
+  // while the user types in another input must not take the caret away.
+  function moveFocus(target) {
+    if (!target) return false;
+    if (!document.activeElement?.closest("[data-draft]")) target.focus();
+    return true;
   }
-  function focusNewListInput() {
-    root.querySelector(".list-form input")?.focus();
+  const find = (selector) => root.querySelector(selector);
+
+  function focusHeading() { moveFocus(find(".board-heading")); }
+  function focusListHeading(listId) { moveFocus(find(`#list-${listId}-title`)) || focusHeading(); }
+  function focusListMenu(listId) { moveFocus(find(`[popovertarget="menu-list-${listId}"]`)) || focusHeading(); }
+  function focusListDoneToggle(listId) {
+    moveFocus(find(`.list-card[data-list-id="${listId}"] .done-toggle`)) || focusHeading();
   }
-  function focusNewCardInput(listId) {
-    root.querySelector(`.card-form[data-list-id="${listId}"] input`)?.focus();
+  function focusAddList() { if (find(".board-top")) focusAddForm(root, "list"); }
+  function focusAddCard(listId) { focusAddForm(root, `card-${listId}`); }
+
+  // On a small screen the card can be in a list that isn't shown: show that list first.
+  function reveal(cardId) {
+    const item = find(`.card-item[data-card-id="${cardId}"]`);
+    if (item && !item.checkVisibility()) showList(Number(item.dataset.listId));
   }
   function focusCard(cardId) {
-    root.querySelector(`.card-chip[data-card-id="${cardId}"]`)?.focus();
+    reveal(cardId);
+    moveFocus(find(`.card-chip[data-card-id="${cardId}"]`)) || focusHeading();
   }
-  function focusListDoneToggle(listId) {
-    const t = root.querySelector(`.list-card[data-list-id="${listId}"] .done-toggle`);
-    if (t) t.focus();
-    else focusHeading(); // never strand focus on <body>
-  }
-
-  function focusListAction(id, preferred) {
-    const card = root.querySelector(`.list-card[data-list-id="${id}"]`);
-    if (!card) return;
-    const order = preferred === "move-left"
-        ? ["move-left", "move-right", "rename"]
-        : ["move-right", "move-left", "rename"];
-    for (const action of order) {
-      const btn = card.querySelector(`[data-action="${action}"]`);
-      if (btn && !btn.disabled) { btn.focus(); return; }
-    }
+  function focusCardMenu(cardId) {
+    reveal(cardId);
+    moveFocus(find(`[popovertarget="menu-card-${cardId}"]`)) || focusHeading();
   }
 
-  // After a card move, return focus to the moved card so a keyboard user can keep going.
-  function focusCardAction(cardId, preferred) {
-    const item = root.querySelector(`.card-item[data-card-id="${cardId}"]`);
-    if (!item) return;
-    const order = preferred === "card-up" ? ["card-up", "card-down"] : ["card-down", "card-up"];
-    for (const action of order) {
-      const btn = item.querySelector(`button[data-action="${action}"]`);
-      if (btn && !btn.disabled) { btn.focus(); return; }
-    }
-    const select = item.querySelector('select[data-action="card-move-to"]');
-    if (select && !select.disabled) { select.focus(); return; }
-    item.querySelector(".card-chip")?.focus();
+  // False when the list is there but hidden, which only happens below 768 px.
+  function isListShown(listId) {
+    return find(`.list-card[data-list-id="${listId}"]`)?.checkVisibility() ?? false;
   }
-
-  function focusListRenameTrigger(id) {
-    root.querySelector(`[data-action="rename"][data-id="${id}"]`)?.focus();
-  }
-  // Enter / leave inline list rename (no server): flip ui + repaint + place focus.
-  function startListRename(id) {
-    ui.renamingId = id;
+  function showList(listId) {
+    ui.selectedListId = listId;
     paint();
-    root.querySelector(".rename-form input")?.select();
+  }
+
+  function startListRename(listId) {
+    ui.renamingId = listId;
+    paint();
+    find(`[data-draft="rename-${listId}"]`)?.select();
   }
   function cancelListRename() {
-    const id = ui.renamingId;
+    const listId = ui.renamingId;
     ui.renamingId = null;
     paint();
-    if (id != null) focusListRenameTrigger(id);
+    focusListMenu(listId);
   }
+
+  // ---- Events ----
 
   function bindActions(handlers) {
-    root.addEventListener("submit", async (e) => {
-      const action = e.target.dataset.action;
-      if (action === "save-list-rename") {
-        e.preventDefault();
-        const text = e.target.elements["text"].value.trim();
-        if (!text) return;
-        ui.renamingId = null;
-        await handlers.rename(Number(e.target.dataset.id), text);
-        return;
-      }
-      if (action !== "create" && action !== "create-card") return;
+    bindMenus(root);
+    bindAddForms(root, (form, title) => (form.dataset.action === "create"
+      ? handlers.create(title)
+      : handlers.createCard(Number(form.dataset.listId), title)));
+
+    root.addEventListener("submit", (e) => {
+      if (e.target.dataset.action !== "save-list-rename") return;
       e.preventDefault();
-      const title = e.target.title.value.trim();
-      const submit = e.target.querySelector("button[type=submit]");
-      submit.disabled = true;
-      try {
-        if (action === "create") await handlers.create(title);
-        else await handlers.createCard(Number(e.target.dataset.listId), title);
-      } finally {
-        submit.disabled = false;
-      }
+      const text = e.target.elements.text.value.trim();
+      if (!text) return;
+      ui.renamingId = null; // the next redraw, after the save or after a failure, shows the name again
+      handlers.rename(Number(e.target.dataset.listId), text);
     });
+
     root.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-action]");
-      if (!btn || btn.dataset.action === "create" || btn.dataset.action === "create-card") return;
-      const action = btn.dataset.action;
-      if (action === "toggle-list-done") {
-        const lid = Number(btn.dataset.listId);
-        ui.doneOpenLists.has(lid) ? ui.doneOpenLists.delete(lid) : ui.doneOpenLists.add(lid);
-        paint();
-        focusListDoneToggle(lid);
-        return;
+      const button = e.target.closest("button[data-action]");
+      if (!button) return;
+      const cardId = Number(button.dataset.cardId);
+      const listId = Number(button.dataset.listId);
+      switch (button.dataset.action) {
+        case "back": return handlers.back();
+        case "open-card": return handlers.openCard(cardId);
+        case "card-up": return handlers.stepCard(cardId, "up");
+        case "card-down": return handlers.stepCard(cardId, "down");
+        case "card-move-to": return handlers.moveCardTo(cardId, listId);
+        case "card-done": return handlers.toggleDone(cardId, true);
+        case "list-rename": return startListRename(listId);
+        case "list-left": return handlers.moveList(listId, -1);
+        case "list-right": return handlers.moveList(listId, +1);
+        case "list-delete": return handlers.delete(listId);
+        case "toggle-list-done":
+          if (!ui.doneOpenLists.delete(listId)) ui.doneOpenLists.add(listId);
+          paint();
+          return focusListDoneToggle(listId);
       }
-      if (action === "back") return handlers.back();
-      if (action === "open-card") return handlers.openCard(Number(btn.dataset.cardId));
-      if (action === "card-up") return handlers.cardUp(Number(btn.dataset.cardId));
-      if (action === "card-down") return handlers.cardDown(Number(btn.dataset.cardId));
-      const id = Number(btn.dataset.id);
-      if (action === "rename") startListRename(id);
-      else if (action === "delete") handlers.delete(id);
-      else if (action === "move-left") handlers.moveLeft(id);
-      else if (action === "move-right") handlers.moveRight(id);
     });
+
     root.addEventListener("change", (e) => {
-      const done = e.target.closest('input[data-action="toggle-done"]');
-      if (done) return handlers.toggleDone(Number(done.dataset.cardId), done.checked);
-      const sw = e.target.closest('select[data-action="switch-list"]');
-      if (sw) {
-        ui.selectedListId = Number(sw.value);
-        paint();
-        root.querySelector(".list-switcher")?.focus(); // repaint re-creates the select — refocus it
-        return handlers.selectList(ui.selectedListId);
-      }
-      const sel = e.target.closest('select[data-action="card-move-to"]');
-      if (!sel) return;
-      const listId = Number(sel.value);
-      if (!listId) return;
-      handlers.moveCardTo(Number(sel.dataset.cardId), listId);
+      const { action, cardId } = e.target.dataset;
+      if (action === "toggle-done") return handlers.toggleDone(Number(cardId), e.target.checked);
+      if (action !== "switch-list") return;
+      showList(Number(e.target.value));
+      moveFocus(find(".list-switcher")); // the redraw made a new select
+      handlers.selectList(ui.selectedListId);
     });
+
     root.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && ui.renamingId != null) { e.stopPropagation(); cancelListRename(); }
+      if (e.key !== "Escape" || isMenuOpen()) return; // the browser closes the menu by itself
+      if (e.target.closest(".rename-form")) cancelListRename();
     });
   }
 
-  return { render, focusHeading, focusNewListInput, focusNewCardInput, focusCard, focusListDoneToggle, focusListAction, focusCardAction, focusListRenameTrigger, bindActions };
+  return {
+    render, bindActions, showList, isListShown,
+    focusHeading, focusListHeading, focusListMenu, focusListDoneToggle,
+    focusAddList, focusAddCard, focusCard, focusCardMenu,
+  };
 }

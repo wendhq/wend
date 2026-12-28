@@ -3,64 +3,183 @@
    focus rings and base element styling. This file is layout only; the polish slice
    adopts design-system component classes. */
 
-.list-form {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-}
-.list-form input { flex: 1; }
+/* ---- Board --------------------------------------------------------------- */
 
-/* Lists: stacked on mobile, horizontal columns on wider screens (mobile-first). */
+.board-view { display: flex; flex-direction: column; }
+
+.back-link { align-self: flex-start; margin-block-end: var(--space-4); }
+
+/* The name and "Add list" on one row. An open input wraps under the name when there is no room. */
+.board-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+.board-heading {
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+  padding-block: calc((var(--control-height) - 1lh) / 2); /* first line level with "Add list" */
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.board-top .add-form { inline-size: min(100%, 22rem); }
+
+/* Small screens show one list at a time, picked here. */
+.list-switcher-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+.list-switcher-label { font-weight: 600; }
+.list-switcher { flex: 1; min-inline-size: 0; }
+.list-card { display: none; }
+.list-card.is-current { display: flex; }
+
 .list-columns {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.875rem;
 }
 
 .list-card {
-  border: 1px solid;
-  border-color: color-mix(in srgb, currentColor 15%, transparent);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-  display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
 }
 
-.list-title { font-weight: 600; margin: 0; font-size: inherit; } /* an <h3> labelling its list region — neutralise heading defaults */
-
-.list-actions {
-  display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
+/* 0.8125rem is a card's border plus its padding, so the list name starts where the card titles do. The
+   1px at the end is that border again, which puts all the menu dots in one column. */
+.list-head { display: flex; align-items: center; gap: var(--space-2); padding-inline: 0.8125rem 1px; }
+.list-title {
+  min-inline-size: 0;
+  padding-block: var(--space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-
-/* Mobile single-list switcher: view one list at a time; all columns show at ≥768px. */
-.list-switcher-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
-.list-switcher-label { font-weight: 600; }
-.list-switcher { flex: 1; min-height: 44px; max-width: 100%; }
-.list-columns > .list-card { display: none; }
-.list-columns > .list-card.is-current { display: flex; }
+.list-count { margin-inline-end: auto; color: var(--text-faint); font-size: var(--text-sm); }
+.list-head .rename-form { align-items: stretch; padding-block: var(--space-1); }
+.list-head .rename-form .input { min-inline-size: 0; }
 
 @media (min-width: 768px) {
-  .list-columns {
-    flex-direction: row;
-    align-items: flex-start;
+  /* The board uses the full window. Other screens keep the narrow column. */
+  #app:has(.board-view) { max-width: none; }
+
+  /* The lists scroll sideways here, never the page. position: relative keeps the visually hidden text
+     inside; without it that text widens the page. The padding leaves room for focus rings, which the
+     scroller would clip. */
+  .board-scroller {
+    position: relative;
     overflow-x: auto;
+    margin: -4px;
+    padding: 4px 4px var(--space-3);
   }
-  .list-card { flex: 0 0 16rem; }
+  .list-columns { flex-direction: row; align-items: flex-start; }
+  .list-card,
+  .list-card.is-current { display: flex; flex: 1 0 16rem; max-inline-size: 24rem; }
   .list-switcher-row { display: none; }
-  .list-columns > .list-card { display: flex; } /* every column visible on desktop */
 }
+
+/* ---- Cards on the board -------------------------------------------------- */
+
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.card-list:empty { display: none; }
+/* The line divides cards from the Done strip. Without cards there is nothing to divide. */
+.card-list:empty + .done-strip { border-top: 0; padding-top: 0; }
+
+/* --surface-3 and not --card-bg, which is the same white as the list in light mode. */
+.card-item {
+  display: flex;
+  align-items: flex-start;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+}
+.card-item:hover { border-color: var(--control-border); }
+
+/* The whole left part opens the card. */
+.card-chip {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0.625rem 0 0.625rem 0.75rem;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-align: start;
+}
+.card-chip-labels { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.card-title { font-size: 0.9375rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.card-due,
+.card-facts .card-checklist { display: inline-flex; align-items: center; gap: var(--space-1); }
+.card-facts .card-checklist { font-size: inherit; opacity: 1; }
+.card-facts .card-progress { flex: 1 1 2rem; block-size: 3px; }
+
+/* A 44 px target around a 24 px box. */
+.card-done-hit {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  cursor: pointer;
+}
+/* Drawn here because the browser's own empty box is a gray block in dark mode. A checked card leaves the
+   list at once, so the filled look only shows while the save runs. */
+.card-done-toggle {
+  appearance: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.card-done-toggle:hover { border-color: var(--text); }
+.card-done-toggle:checked { background: var(--accent); }
+.card-done-hit + .card-chip { padding-inline-start: 0; }
+
+/* ---- "Add card" and "Add list" (js/add-form.js) --------------------------- */
+
+.add-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.list-card .add-button { inline-size: 100%; justify-content: flex-start; padding-inline-start: 0.75rem; border-color: transparent; color: var(--text-muted); }
+.list-card .add-button:hover { color: var(--text); }
 
 .app-header {
   padding: 1rem;
   border-bottom: 1px solid;
   border-color: color-mix(in srgb, currentColor 15%, transparent);
   display: flex;
+  flex-wrap: wrap; /* large text on a phone */
   align-items: center;
   gap: 0.5rem;
 }
@@ -158,6 +277,7 @@
 
 @media (min-width: 768px) {
   #app { padding: 2rem; }
+  .app-header { padding-inline: 2rem; } /* same edges as the screen below it */
 }
 
 /* Board overview — the board name is a button that opens the board. */
@@ -165,74 +285,6 @@
   flex: 1;
   text-align: left;
 }
-
-/* Board view (one board's lists). */
-.board-view { display: flex; flex-direction: column; }
-
-.back-link { align-self: flex-start; margin-bottom: 1rem; }
-
-.board-heading {
-  margin: 0 0 1rem;
-  font-size: 1.25rem;
-}
-
-/* Cards inside a list. */
-.card-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.card-chip {
-  width: 100%;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid;
-  border-color: color-mix(in srgb, currentColor 18%, transparent);
-  border-radius: 0.5rem;
-}
-
-/* A card = its open button (title) plus a row of move controls. */
-.card-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.card-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  flex-wrap: wrap;
-}
-
-/* ≥44px touch targets, matching the label controls. */
-.card-actions button,
-.card-actions .card-move-to {
-  min-height: 44px;
-}
-
-.card-move-to { max-width: 100%; }
-
-.card-due {
-  align-self: flex-start;
-  font-size: 0.7rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 20%, transparent);
-}
-
-.card-form {
-  display: flex;
-  gap: 0.4rem;
-}
-.card-form input { flex: 1; }
 
 /* Task view (one card). */
 .card-view { display: flex; flex-direction: column; }
@@ -298,9 +350,6 @@
 [data-theme="light"] .label-chip--lilac { --chip: #5b3bb0; }
 [data-theme="light"] .label-chip--slate { --chip: #475569; }
 
-/* Card-front label row (board view). */
-.card-chip-labels { display: flex; flex-wrap: wrap; gap: 0.25rem; }
-
 /* Task-view labels section + non-modal picker. */
 .labels-section { margin: 0.25rem 0 1rem; }
 .labels-attached { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
@@ -328,11 +377,6 @@
 .label-form-actions { display: flex; gap: 0.5rem; }
 
 /* ---- Done -------------------------------------------------------------- */
-
-/* Active card: a leading done checkbox beside the open button, then the move row. */
-.card-row { display: flex; align-items: flex-start; gap: 0.4rem; }
-.card-row .card-chip { flex: 1; }
-.card-done-toggle { width: 1.5rem; height: 1.5rem; margin-top: 0.35rem; flex: none; }
 
 /* Card-detail done toggle. */
 .card-done { margin: 0 0 1rem; }
@@ -434,7 +478,7 @@
   padding-top: 0.5rem;
 }
 .done-item-text { text-decoration: line-through; opacity: 0.7; } /* single 0.7 dim → ~5.36:1 (matches the board Done area); no stacked opacity */
-.checklist-done-label { display: flex; gap: 0.5rem; align-items: center; flex: 1; }
+.checklist-done-label { display: flex; gap: 0.5rem; align-items: center; flex: 1; min-block-size: var(--control-height); }
 
 /* Task-view header row + edit toggle. */
 .card-view-top {
