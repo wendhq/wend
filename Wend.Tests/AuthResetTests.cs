@@ -78,13 +78,25 @@ public class AuthResetTests
         return (await users.FindByEmailAsync(email))!;
     }
 
-    private async Task GuessWrong(string email, int times)
+    /// <summary>
+    /// Guesses wrong and returns the account, after checking that the guesses left the state the
+    /// test is about. Without that check a test could pass on an account with nothing to clear.
+    /// </summary>
+    private async Task<WendUser> GuessWrong(string email, int times, int leavesCount, bool leavesLockout)
     {
         for (var attempt = 0; attempt < times; attempt++)
         {
             await _client.PostAsJsonAsync("/api/auth/login",
                 new { email, password = "wrong wrong wrong wrong" });
         }
+
+        var user = await Reload(email);
+        Assert.Multiple(() =>
+        {
+            Assert.That(user.AccessFailedCount, Is.EqualTo(leavesCount), "arrange failed: count");
+            Assert.That(user.LockoutEnd is not null, Is.EqualTo(leavesLockout), "arrange failed: lockout");
+        });
+        return user;
     }
 
     private async Task<bool> PasswordWorks(string email, string password)
@@ -208,35 +220,37 @@ public class AuthResetTests
         });
     }
 
-    [Test]
-    public async Task A_successful_reset_clears_the_lockout()
+    // Two wrong guesses leave a count and no lockout, five leave a lockout and no count.
+    [TestCase(2, 2, false)]
+    [TestCase(5, 0, true)]
+    public async Task A_successful_reset_clears_the_count_and_the_lockout(
+        int wrongGuesses, int leavesCount, bool leavesLockout)
     {
         var (userId, code) = await ArrangeResetLink("locked@example.test");
-        await GuessWrong("locked@example.test", 5);
-        Assert.That((await Reload("locked@example.test")).LockoutEnd, Is.Not.Null, "arrange failed");
+        await GuessWrong("locked@example.test", wrongGuesses, leavesCount, leavesLockout);
 
-        await Reset(userId, code, NewPassword);
+        var response = await Reset(userId, code, NewPassword);
 
         // Two columns. Resetting the count alone leaves a live LockoutEnd and the user
         // holds a working password they cannot use for fifteen minutes.
         var user = await Reload("locked@example.test");
         Assert.Multiple(() =>
         {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That(user.LockoutEnd, Is.Null);
             Assert.That(user.AccessFailedCount, Is.Zero);
         });
     }
 
-    // Two wrong guesses leave a count and no lockout, five leave a lockout and no count.
-    [TestCase(2)]
-    [TestCase(5)]
-    public async Task A_refused_reset_leaves_the_count_and_the_lockout_in_place(int wrongGuesses)
+    // The same two states as above.
+    [TestCase(2, 2, false)]
+    [TestCase(5, 0, true)]
+    public async Task A_refused_reset_leaves_the_count_and_the_lockout_in_place(
+        int wrongGuesses, int leavesCount, bool leavesLockout)
     {
         var (userId, _) = await ArrangeResetLink("locked@example.test");
-        await GuessWrong("locked@example.test", wrongGuesses);
-        var before = await Reload("locked@example.test");
-        Assert.That(before.AccessFailedCount > 0 || before.LockoutEnd is not null, Is.True,
-            "arrange failed");
+        var before = await GuessWrong(
+            "locked@example.test", wrongGuesses, leavesCount, leavesLockout);
 
         var notAToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes("not a token"));
         var response = await Reset(userId, notAToken, NewPassword);
