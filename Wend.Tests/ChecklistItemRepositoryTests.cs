@@ -270,4 +270,35 @@ public class ChecklistItemRepositoryTests
         Assert.That(await _repo.RestoreItemAsync(item.Id, _ownerId), Is.True);
         Assert.That((await _repo.GetItemsForCardAsync(cardId, _ownerId)).Select(i => i.Text), Is.EqualTo(new[] { "Temp" }));
     }
+
+    [Test]
+    public async Task Add_refuses_a_card_owned_by_someone_else()
+    {
+        var cardId = await NewCardAsync();
+        var stranger = await TestUsers.SeedAsync(_db);
+
+        Assert.That(async () => await _repo.AddItemAsync(cardId, "Sneaky", stranger),
+            Throws.InstanceOf<InvalidOperationException>());
+        Assert.That(await _db.ChecklistItems.CountAsync(), Is.Zero);
+    }
+
+    [Test]
+    public async Task Add_to_a_deleted_card_is_kept_for_undo()
+    {
+        var cardId = await NewCardAsync();
+        await _cards.DeleteCardAsync(cardId, _ownerId);
+
+        await _repo.AddItemAsync(cardId, "Late", _ownerId);
+
+        await _cards.RestoreCardAsync(cardId, _ownerId);
+        Assert.That((await _repo.GetItemsForCardAsync(cardId, _ownerId)).Select(i => i.Text), Is.EqualTo(new[] { "Late" }));
+    }
+
+    [Test]
+    public async Task Add_refuses_a_card_that_does_not_exist()
+    {
+        Assert.That(async () => await _repo.AddItemAsync(9999, "Nowhere", _ownerId),
+            Throws.InstanceOf<InvalidOperationException>());
+        Assert.That(await _db.ChecklistItems.CountAsync(), Is.Zero);
+    }
 }
