@@ -1,0 +1,54 @@
+/*
+ * Graphite: neutral zero-hue black and gray, made for the tech inventory.
+ * Every gray has R = G = B, so the only thing separating surfaces is the
+ * lightness step, and the accent is a light gray used only as a small mark
+ * (active tab, status dot). Dark values come from the approved 22.12.2026
+ * mockup. Graphite isn't in _oled.css's selector list, so every value here
+ * is its sole source. Opt in with <html data-palette="graphite">.
+ */
+[data-palette="graphite"] {
+	--surface-0: #000000;
+	--surface-1: #000000;
+	--surface-2: #0b0b0b;
+	--surface-3: #131313;
+	--surface-4: #1a1a1a;
+	--surface-5: #222222;
+
+	--text: #f5f5f5;
+	--text-muted: #b3b3b3;
+	--text-faint: #8f8f8f;
+
+	--border: #262626;
+	--border-strong: #363636;
+	--border-soft: #1c1c1c;
+
+	/* Control boundary (SC 1.4.11): clears 3:1 on the page, --surface-2 and
+	   --elevated-bg. Raise by the smallest step if a contrast test fails. */
+	--control-border: #6b6b6b;
+
+	--accent-rgb: 212 212 212;
+	--accent-strong-rgb: 229 229 229;
+
+	/* As light as the warm default it replaces, so contrast stays the same. */
+	--secondary-rgb: 145 145 145;
+
+	/* Light accent: dark ink on the light-gray fill passes AA on its own. */
+	--accent-solid: var(--accent);
+	--accent-solid-strong: var(--accent-strong);
+	--on-accent: #0b0b0b;
+
+	/* The accent has no hue and sits close to --text in lightness, so links
+	   outside navigation keep their underline (base.css, SC 1.4.1). */
+	--link-decoration: underline;
+}
+
+/* Light mode keeps the base light surfaces; a dark neutral accent for contrast
+   on white, with white ink on the solid button. */
+[data-theme="light"][data-palette="graphite"] {
+	--accent-rgb: 82 82 82;
+	--accent-strong-rgb: 64 64 64;
+	--secondary-rgb: 124 124 124;
+	--accent-solid: var(--accent);
+	--accent-solid-strong: var(--accent-strong);
+	--on-accent: #ffffff;
+}

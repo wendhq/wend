@@ -1,6 +1,6 @@
 /*
  * Gold palette — Tidsro's warm accent.
- * Accent-only: overrides just the accent channels; the solid colour and every
+ * Accent-only: overrides just the accent channels; the solid color and every
  * soft / ghost / focus / selection variant re-derive from them (see the
  * single-source note in colors.css). Opt in with <html data-palette="gold">.
  */

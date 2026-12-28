@@ -16,8 +16,12 @@
 	border: 1px solid var(--border);
 	background: var(--elevated-bg);
 	color: var(--text);
-	box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+	box-shadow: 0 8px 24px rgb(0 0 0 / 40%); /* token-check: allow darker than --shadow-sm on purpose; no light-theme value yet */
 	animation: toast-in var(--duration-base) var(--ease-standard);
+}
+/* --text-faint falls under 4.5:1 on --elevated-bg in some palettes. */
+.toast :is(small, .text-faint) {
+	color: var(--text-muted);
 }
 .toast-info { border-color: rgb(var(--info-rgb) / 35%); }
 .toast-success { border-color: rgb(var(--success-rgb) / 35%); }

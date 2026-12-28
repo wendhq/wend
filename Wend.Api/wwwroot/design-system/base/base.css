@@ -18,6 +18,9 @@ h4 {
 	font-weight: var(--weight-display);
 	line-height: var(--leading-snug);
 	letter-spacing: var(--tracking-heading);
+	text-wrap: balance;
+	/* A long word in a big heading breaks instead of pushing the page sideways. */
+	overflow-wrap: break-word;
 }
 h1,
 h2 {
@@ -33,7 +36,23 @@ h3 {
 	font-size: var(--text-xl);
 }
 p,
-li {
+li,
+dd,
+blockquote,
+figcaption {
+	color: var(--text-muted);
+	text-wrap: pretty;
+	/* A long token (a URL, a path) breaks instead of making the page scroll sideways. */
+	overflow-wrap: break-word;
+}
+/* A term beside its value reads as a label: stronger ink and weight than the
+   value. Contract (layout-audit "label"): weight, size or color differs. */
+dt,
+[data-align="label"] {
+	color: var(--text);
+	font-weight: var(--weight-label);
+}
+dd {
 	color: var(--text-muted);
 }
 small,
@@ -53,6 +72,18 @@ hr {
 a {
 	color: var(--accent-strong);
 }
+
+/* Links take their underline from --link-decoration (none by default, as
+   before). A palette whose accent has no hue sets it to underline, so links
+   never rely on lightness alone (SC 1.4.1). Navigation, footers and link
+   components (.btn, .skip-link, anything with a role) are skipped. Specificity
+   is (0,0,1): it beats reset.css, and a consumer's own unlayered link rule
+   loaded later (or one in a later cascade layer) still wins. */
+a:where(:not(nav a, footer a, .site-footer a, .btn, .skip-link, [role])) {
+	text-decoration: var(--link-decoration, none);
+	text-underline-offset: 0.2em;
+}
+
 a:hover,
 a:focus-visible {
 	color: var(--text);
@@ -87,7 +118,7 @@ textarea:disabled,
 	color: var(--text);
 	border-radius: 0 0 var(--radius-md) 0;
 	transform: translateY(-100%);
-	transition: transform var(--motion-base) var(--ease-out);
+	transition: transform var(--duration-base) var(--ease-standard);
 	z-index: 1000;
 }
 .skip-link:focus-visible {

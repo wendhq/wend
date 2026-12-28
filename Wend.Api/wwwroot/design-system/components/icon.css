@@ -3,8 +3,8 @@
    <svg class="icon"> gets the same treatment.
 
    display: block takes the icon out of the line box. An inline SVG sits on the
-   text baseline, so a line-height can shift it off the centre of the control
-   around it; as a block inside an inline-flex control, align-items centres it.
+   text baseline, so a line-height can shift it off the center of the control
+   around it; as a block inside an inline-flex control, align-items centers it.
    flex-shrink: 0 keeps a 20px icon 20px when the label beside it wraps. */
 .icon {
 	display: block;

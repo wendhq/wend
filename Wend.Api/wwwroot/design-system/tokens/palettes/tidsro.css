@@ -1,7 +1,7 @@
 /*
  * Tidsro — the palette as shipped in the WPF app (2026-08-18), ported to the web tokens.
  * Neutral near-black surfaces lifted just off pure black, with the icon's brass gold as the
- * only saturated colour in the system. Opt in with <html data-palette="tidsro">.
+ * only saturated color in the system. Opt in with <html data-palette="tidsro">.
  *
  * Two rules carried over from the app, both learned the hard way:
  *   - surface-1 is #0a0a0a, NOT #000000. Tidsro's cards are separated by drop shadows, and a
@@ -26,7 +26,7 @@
 	--text-faint: #938d85;
 
 	/* border-strong is the control affordance and carries WCAG 1.4.11's 3:1 — warm graphite,
-	   deliberately just above the gate rather than well over it. A mid-grey loud enough to see
+	   deliberately just above the gate rather than well over it. A mid-gray loud enough to see
 	   from across the window is what "washed out" looks like. */
 	--border: #3a3a3a;
 	--border-strong: #78726b;

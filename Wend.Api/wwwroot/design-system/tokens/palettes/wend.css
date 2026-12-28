@@ -17,10 +17,11 @@
 	--surface-4: #222c3c;
 	--surface-5: #2a3648;
 
-	/* Control boundary (SC 1.4.11, see colors.css) — the base value only reaches
-	   2.7:1 on this lifted ground, so wend carries its own: 3.44:1 on the page,
-	   3.15:1 on the --surface-2 field. */
-	--control-border: #536a8e;
+	/* Control boundary (SC 1.4.11, see colors.css). The :root value reaches only
+	   2.80:1 on --card-bg and 2.49:1 on --elevated-bg on this lifted ground, so wend
+	   carries its own: 4.04:1 on the page, 3.70:1 on the --surface-2 field, 3.37:1
+	   on --card-bg and 3.00:1 on --elevated-bg. */
+	--control-border: #5c759d;
 
 	/* Canonical brand constants + signature gradient (mode-independent). */
 	--wend-bg: #0d1117;

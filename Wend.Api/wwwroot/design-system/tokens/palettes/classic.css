@@ -2,7 +2,7 @@
  * Classic — the pre-3.0.0 default identity, preserved as an opt-in.
  * 3.0.0 changes what "no data-palette" renders to the house amber-gold (see the
  * "Default identity" comment in tokens/colors.css), replacing the 2.x default.
- * Before that, "no palette" meant this: true-black surfaces, cool blue-grey
+ * Before that, "no palette" meant this: true-black surfaces, cool blue-gray
  * accent, Sora display over Figtree body. Nothing here is new — every value is
  * copied byte-for-byte from the plain :root / :root[data-theme="light"] blocks
  * in colors.css and typography.css, which are unchanged and still declare

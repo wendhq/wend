@@ -1,11 +1,11 @@
 /*
  * Ignite — energetic OLED palette tuned for the Ignite app.
- * Flame accent on a greyer, wider-spread ground; Bricolage Grotesque headings +
+ * Flame accent on a grayer, wider-spread ground; Bricolage Grotesque headings +
  * Hanken Grotesk body, with tighter tracking and bigger stat numbers for drive.
  * Shares the OLED foundation in _oled.css. Opt in with <html data-palette="ignite">.
  */
 [data-palette="ignite"] {
-	/* Greyer ground, wider step spread — the layers snap more than daily. */
+	/* Grayer ground, wider step spread: the layers snap more than daily. */
 	--surface-1: #0b0a0a;
 	--surface-2: #141312;
 	--surface-3: #1c1b19;
