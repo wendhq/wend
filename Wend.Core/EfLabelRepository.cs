@@ -23,7 +23,7 @@ public class EfLabelRepository(WendDbContext db) : ILabelRepository
 
     public async Task<Label> CreateLabelAsync(int boardId, string name, string colour, string ownerId)
     {
-        // Defence in depth. The endpoint 404s on someone else's board before reaching here, but
+        // Defense in depth. The endpoint 404s on someone else's board before reaching here, but
         // unlike lists and cards there is no position count to scope, so ownership is asserted
         // explicitly rather than leaving ownerId unused. Reaching the throw means a caller skipped
         // the board check — a programming error, not a user-reachable state.

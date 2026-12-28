@@ -35,7 +35,7 @@ Design docs and build plans live in [`docs/`](docs).
   scaffolded Identity UI, so the frontend keeps its no-build-step, accessibility-first character
 - EF Core → PostgreSQL for storage, with EF migrations, behind per-entity repository seams
 - Vanilla-JavaScript MVC frontend, served from `wwwroot`
-- NUnit: 255 tests
+- NUnit: 318 tests
 
 ## Structure
 
