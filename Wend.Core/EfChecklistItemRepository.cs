@@ -39,7 +39,7 @@ public class EfChecklistItemRepository(WendDbContext db) : IChecklistItemReposit
 
     public async Task<ChecklistItem> AddItemAsync(int cardId, string text, string ownerId)
     {
-        // Defence in depth, matching CreateCardAsync: the endpoint 404s on someone else's card first.
+        // Defense in depth, matching CreateCardAsync: the endpoint 404s on someone else's card first.
         // A card deleted since then still takes the item, which comes back with it on undo.
         await using var board = await db.LockBoardAsync(
             db.Cards.IgnoreQueryFilters().Where(c => c.Id == cardId).Select(c => c.List.BoardId), ownerId);

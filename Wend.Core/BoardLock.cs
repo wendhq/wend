@@ -19,15 +19,20 @@ public static class BoardLock
         IQueryable<int> boardId, string ownerId)
     {
         var transaction = await db.Database.BeginTransactionAsync();
-
-        // Setting the title to itself changes nothing, but an UPDATE locks the row. SELECT ... FOR
-        // UPDATE would too, but the repository tests run on SQLite, which does not have it.
-        var locked = await db.Boards
-            .Where(b => b.OwnerId == ownerId && boardId.Contains(b.Id))
-            .ExecuteUpdateAsync(set => set.SetProperty(b => b.Title, b => b.Title));
-        if (locked == 1) return transaction;
-
-        await transaction.DisposeAsync();
-        return null;
+        var locked = 0;
+        try
+        {
+            // Setting the title to itself changes nothing, but an UPDATE locks the row. SELECT ... FOR
+            // UPDATE would too, but the repository tests run on SQLite, which does not have it.
+            locked = await db.Boards
+                .Where(b => b.OwnerId == ownerId && boardId.Contains(b.Id))
+                .ExecuteUpdateAsync(set => set.SetProperty(b => b.Title, b => b.Title));
+            return locked == 1 ? transaction : null;
+        }
+        finally
+        {
+            // No lock, or the update failed: the caller gets no transaction to close.
+            if (locked != 1) await transaction.DisposeAsync();
+        }
     }
 }

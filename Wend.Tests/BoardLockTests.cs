@@ -38,36 +38,59 @@ public class BoardLockTests
     }
 
     [TestCaseSource(nameof(Writes))]
-    public async Task Locks_the_board_before_anything_else(Func<Seeded, Task> write)
+    public async Task Locks_the_board_before_anything_else(string expectedWrite, Func<Seeded, Task> write)
     {
         var seeded = await SeedAsync();
         _commands.Clear();
 
         await write(seeded);
 
-        Assert.That(_commands, Has.Count.GreaterThan(1), "the write itself should follow the lock");
         Assert.That(_commands[0], Does.Contain("UPDATE \"Boards\""));
+        Assert.That(_commands.Skip(1), Has.Some.Contains(expectedWrite), "the write itself should follow the lock");
+    }
+
+    [Test]
+    public async Task A_lock_that_fails_leaves_no_open_transaction()
+    {
+        await _db.Database.ExecuteSqlRawAsync("DROP TABLE \"Boards\"");
+
+        Assert.That(async () => await _db.LockBoardAsync(_db.Boards.Select(b => b.Id), "owner"),
+            Throws.InstanceOf<SqliteException>());
+        Assert.That(_db.Database.CurrentTransaction, Is.Null);
     }
 
     private static IEnumerable<TestCaseData> Writes()
     {
-        yield return Write("create list", s => s.Lists.CreateListAsync(s.BoardId, "New", s.OwnerId));
-        yield return Write("move list", s => s.Lists.MoveListAsync(s.ListId, 1, s.OwnerId));
-        yield return Write("delete list", s => s.Lists.DeleteListAsync(s.ListId, s.OwnerId));
-        yield return Write("create card", s => s.Cards.CreateCardAsync(s.ListId, "New", s.OwnerId));
-        yield return Write("move card", s => s.Cards.MoveCardAsync(s.CardId, s.OtherListId, 0, s.OwnerId));
-        yield return Write("delete card", s => s.Cards.DeleteCardAsync(s.CardId, s.OwnerId));
-        yield return Write("restore card", s => s.Cards.RestoreCardAsync(s.DeletedCardId, s.OwnerId));
-        yield return Write("add item", s => s.Items.AddItemAsync(s.CardId, "New", s.OwnerId));
-        yield return Write("move item", s => s.Items.MoveItemAsync(s.ItemId, 1, s.OwnerId));
-        yield return Write("delete item", s => s.Items.DeleteItemAsync(s.ItemId, s.OwnerId));
-        yield return Write("restore item", s => s.Items.RestoreItemAsync(s.DeletedItemId, s.OwnerId));
-        yield return Write("attach label", s => s.Labels.AttachAsync(s.CardId, s.LabelId, s.OwnerId));
-        yield return Write("detach label", s => s.Labels.DetachAsync(s.CardId, s.AttachedLabelId, s.OwnerId));
+        yield return Write("create list", "INSERT INTO \"Lists\"",
+            s => s.Lists.CreateListAsync(s.BoardId, "New", s.OwnerId));
+        yield return Write("move list", "UPDATE \"Lists\"",
+            s => s.Lists.MoveListAsync(s.ListId, 1, s.OwnerId));
+        yield return Write("delete list", "DELETE FROM \"Lists\"",
+            s => s.Lists.DeleteListAsync(s.ListId, s.OwnerId));
+        yield return Write("create card", "INSERT INTO \"Cards\"",
+            s => s.Cards.CreateCardAsync(s.ListId, "New", s.OwnerId));
+        yield return Write("move card", "UPDATE \"Cards\"",
+            s => s.Cards.MoveCardAsync(s.CardId, s.OtherListId, 0, s.OwnerId));
+        yield return Write("delete card", "UPDATE \"Cards\"",
+            s => s.Cards.DeleteCardAsync(s.CardId, s.OwnerId));
+        yield return Write("restore card", "UPDATE \"Cards\"",
+            s => s.Cards.RestoreCardAsync(s.DeletedCardId, s.OwnerId));
+        yield return Write("add item", "INSERT INTO \"ChecklistItems\"",
+            s => s.Items.AddItemAsync(s.CardId, "New", s.OwnerId));
+        yield return Write("move item", "UPDATE \"ChecklistItems\"",
+            s => s.Items.MoveItemAsync(s.ItemId, 1, s.OwnerId));
+        yield return Write("delete item", "UPDATE \"ChecklistItems\"",
+            s => s.Items.DeleteItemAsync(s.ItemId, s.OwnerId));
+        yield return Write("restore item", "UPDATE \"ChecklistItems\"",
+            s => s.Items.RestoreItemAsync(s.DeletedItemId, s.OwnerId));
+        yield return Write("attach label", "INSERT INTO \"CardLabels\"",
+            s => s.Labels.AttachAsync(s.CardId, s.LabelId, s.OwnerId));
+        yield return Write("detach label", "DELETE FROM \"CardLabels\"",
+            s => s.Labels.DetachAsync(s.CardId, s.AttachedLabelId, s.OwnerId));
     }
 
-    private static TestCaseData Write(string name, Func<Seeded, Task> write) =>
-        new TestCaseData(write).SetArgDisplayNames(name);
+    private static TestCaseData Write(string name, string expectedWrite, Func<Seeded, Task> write) =>
+        new TestCaseData(expectedWrite, write).SetArgDisplayNames(name);
 
     private async Task<Seeded> SeedAsync()
     {
@@ -84,6 +107,7 @@ public class BoardLockTests
         var deletedCard = await cards.CreateCardAsync(list.Id, "Deleted", ownerId);
         await cards.DeleteCardAsync(deletedCard.Id, ownerId);
         var item = await items.AddItemAsync(card.Id, "Item", ownerId);
+        await items.AddItemAsync(card.Id, "Second", ownerId); // so that moving the first one changes something
         var deletedItem = await items.AddItemAsync(card.Id, "Deleted", ownerId);
         await items.DeleteItemAsync(deletedItem.Id, ownerId);
         var label = await labels.CreateLabelAsync(board.Id, "Label", "mint", ownerId);
