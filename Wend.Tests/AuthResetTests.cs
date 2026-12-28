@@ -229,13 +229,14 @@ public class AuthResetTests
         var (userId, code) = await ArrangeResetLink("locked@example.test");
         await GuessWrong("locked@example.test", wrongGuesses, leavesCount, leavesLockout);
 
-        await Reset(userId, code, NewPassword);
+        var response = await Reset(userId, code, NewPassword);
 
         // Two columns. Resetting the count alone leaves a live LockoutEnd and the user
         // holds a working password they cannot use for fifteen minutes.
         var user = await Reload("locked@example.test");
         Assert.Multiple(() =>
         {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That(user.LockoutEnd, Is.Null);
             Assert.That(user.AccessFailedCount, Is.Zero);
         });
