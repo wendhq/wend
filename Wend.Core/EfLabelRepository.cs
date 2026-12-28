@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Wend.Core;
 
@@ -10,6 +11,9 @@ public class EfLabelRepository(WendDbContext db) : ILabelRepository
     // Cards are reached through their list's board — the same path EfCardRepository uses.
     private IQueryable<Card> OwnedCards(string ownerId) =>
         db.Cards.Where(c => c.List.Board.OwnerId == ownerId);
+
+    private Task<IDbContextTransaction?> LockBoardOfAsync(int labelId, string ownerId) =>
+        db.LockBoardAsync(db.Labels.Where(l => l.Id == labelId).Select(l => l.BoardId), ownerId);
 
     public async Task<IReadOnlyList<Label>> GetBoardLabelsAsync(int boardId, string ownerId) =>
         await Owned(ownerId).Where(l => l.BoardId == boardId).OrderBy(l => l.Id).ToListAsync();
@@ -54,6 +58,9 @@ public class EfLabelRepository(WendDbContext db) : ILabelRepository
 
     public async Task AttachAsync(int cardId, int labelId, string ownerId)
     {
+        await using var board = await LockBoardOfAsync(labelId, ownerId);
+        if (board is null) return; // not this owner's label
+
         // Both ends must belong to this owner. A foreign card or label is simply not there, so
         // this becomes the same silent no-op as "already attached" — no leak, no exception.
         var ownsBoth = await OwnedCards(ownerId).AnyAsync(c => c.Id == cardId)
@@ -64,17 +71,19 @@ public class EfLabelRepository(WendDbContext db) : ILabelRepository
         if (exists) return; // idempotent — already attached
         db.CardLabels.Add(new CardLabel { CardId = cardId, LabelId = labelId });
         await db.SaveChangesAsync();
+        await board.CommitAsync();
     }
 
     public async Task DetachAsync(int cardId, int labelId, string ownerId)
     {
-        var ownsLabel = await Owned(ownerId).AnyAsync(l => l.Id == labelId);
-        if (!ownsLabel) return; // not this owner's label — nothing to remove, same as unattached
+        await using var board = await LockBoardOfAsync(labelId, ownerId);
+        if (board is null) return; // not this owner's label: nothing to remove, same as unattached
 
         var row = await db.CardLabels.FirstOrDefaultAsync(cl => cl.CardId == cardId && cl.LabelId == labelId);
         if (row is null) return; // idempotent — nothing to remove
         db.CardLabels.Remove(row);
         await db.SaveChangesAsync();
+        await board.CommitAsync();
     }
 
     public async Task<IReadOnlyList<Label>> GetCardLabelsAsync(int cardId, string ownerId) =>

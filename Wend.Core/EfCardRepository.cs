@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Wend.Core;
 
@@ -8,6 +9,11 @@ public class EfCardRepository(WendDbContext db) : ICardRepository
     // list sits on. Ownership lives in this Where clause, NOT in a global query filter — which is
     // why IgnoreQueryFilters() in RestoreCardAsync cannot accidentally drop it.
     private IQueryable<Card> Owned(string ownerId) => db.Cards.Where(c => c.List.Board.OwnerId == ownerId);
+
+    // Deleted cards count too, because restoring one changes the order as well.
+    private Task<IDbContextTransaction?> LockBoardOfAsync(int cardId, string ownerId) =>
+        db.LockBoardAsync(db.Cards.IgnoreQueryFilters().Where(c => c.Id == cardId)
+            .Select(c => c.List.BoardId), ownerId);
 
     public async Task<IReadOnlyList<Card>> GetCardsForListAsync(int listId, string ownerId) =>
         await Owned(ownerId).Where(c => c.ListId == listId)
@@ -24,8 +30,9 @@ public class EfCardRepository(WendDbContext db) : ICardRepository
         // error, not a user-reachable state. Scoping the position count is not enough on its own:
         // a foreign list simply counts 0 and the card would be created in it. Lists carry no query
         // filter, so this traversal reaches every list its owner really has.
-        var ownsList = await db.Lists.AnyAsync(l => l.Id == listId && l.Board.OwnerId == ownerId);
-        if (!ownsList)
+        await using var board = await db.LockBoardAsync(
+            db.Lists.Where(l => l.Id == listId).Select(l => l.BoardId), ownerId);
+        if (board is null)
             throw new InvalidOperationException($"List {listId} does not belong to this owner.");
 
         // Append: the next position is the current card count for this list.
@@ -39,6 +46,7 @@ public class EfCardRepository(WendDbContext db) : ICardRepository
         };
         db.Cards.Add(card);
         await db.SaveChangesAsync();
+        await board.CommitAsync();
         return card;
     }
 
@@ -56,16 +64,23 @@ public class EfCardRepository(WendDbContext db) : ICardRepository
 
     public async Task<bool> DeleteCardAsync(int id, string ownerId)
     {
+        await using var board = await LockBoardOfAsync(id, ownerId);
+        if (board is null) return false;
+
         var card = await Owned(ownerId).FirstOrDefaultAsync(c => c.Id == id);
         if (card is null || card.DeletedAt is not null) return false; // missing or already gone
         card.DeletedAt = DateTime.UtcNow;   // soft delete — the row survives for undo
         await db.SaveChangesAsync();
         await ResequenceAsync(card.ListId); // close the gap among the survivors (filter hides this card)
+        await board.CommitAsync();
         return true;
     }
 
     public async Task<bool> RestoreCardAsync(int id, string ownerId)
     {
+        await using var board = await LockBoardOfAsync(id, ownerId);
+        if (board is null) return false;
+
         // IgnoreQueryFilters so the soft-deleted row is found from ANY context. FindAsync only
         // returns it while it's still tracked in the same context — the API's per-request contexts
         // read from the DB, where the filter hides it (that was the restore 404 the repo tests missed).
@@ -82,11 +97,15 @@ public class EfCardRepository(WendDbContext db) : ICardRepository
         siblings.Insert(index, card);
         for (var i = 0; i < siblings.Count; i++) siblings[i].Position = i;
         await db.SaveChangesAsync();
+        await board.CommitAsync();
         return true;
     }
 
     public async Task<CardMoveResult> MoveCardAsync(int id, int targetListId, int position, string ownerId)
     {
+        await using var board = await LockBoardOfAsync(id, ownerId);
+        if (board is null) return CardMoveResult.NotFound;
+
         var card = await Owned(ownerId).FirstOrDefaultAsync(c => c.Id == id);
         if (card is null) return CardMoveResult.NotFound;
 
@@ -109,6 +128,7 @@ public class EfCardRepository(WendDbContext db) : ICardRepository
             cards.Insert(index, card);
             for (var i = 0; i < cards.Count; i++) cards[i].Position = i;
             await db.SaveChangesAsync();
+            await board.CommitAsync();
             return CardMoveResult.Moved;
         }
 
@@ -124,6 +144,7 @@ public class EfCardRepository(WendDbContext db) : ICardRepository
         for (var i = 0; i < targetCards.Count; i++) targetCards[i].Position = i;
         await db.SaveChangesAsync();
         await ResequenceAsync(sourceListId);
+        await board.CommitAsync();
         return CardMoveResult.Moved;
     }
 

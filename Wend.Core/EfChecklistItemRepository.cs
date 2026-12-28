@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Wend.Core;
 
@@ -26,6 +27,11 @@ public class EfChecklistItemRepository(WendDbContext db) : IChecklistItemReposit
     private IQueryable<ChecklistItem> Owned(string ownerId) =>
         OwnedIncludingDeleted(ownerId).Where(i => i.DeletedAt == null);
 
+    // Deleted items count too, because restoring one changes the order as well.
+    private Task<IDbContextTransaction?> LockBoardOfAsync(int itemId, string ownerId) =>
+        db.LockBoardAsync(db.ChecklistItems.IgnoreQueryFilters().Where(i => i.Id == itemId)
+            .Select(i => i.Card.List.BoardId), ownerId);
+
     public async Task<IReadOnlyList<ChecklistItem>> GetItemsForCardAsync(int cardId, string ownerId) =>
         await Owned(ownerId).Where(i => i.CardId == cardId)
             .OrderBy(i => i.Position)
@@ -33,11 +39,19 @@ public class EfChecklistItemRepository(WendDbContext db) : IChecklistItemReposit
 
     public async Task<ChecklistItem> AddItemAsync(int cardId, string text, string ownerId)
     {
+        // Defence in depth, matching CreateCardAsync: the endpoint 404s on someone else's card first.
+        // A card deleted since then still takes the item, which comes back with it on undo.
+        await using var board = await db.LockBoardAsync(
+            db.Cards.IgnoreQueryFilters().Where(c => c.Id == cardId).Select(c => c.List.BoardId), ownerId);
+        if (board is null)
+            throw new InvalidOperationException($"Card {cardId} does not belong to this owner.");
+
         // Append: the next position is the current item count for this card.
         var position = await Owned(ownerId).CountAsync(i => i.CardId == cardId);
         var item = new ChecklistItem { CardId = cardId, Text = text, Position = position };
         db.ChecklistItems.Add(item);
         await db.SaveChangesAsync();
+        await board.CommitAsync();
         return item;
     }
 
@@ -62,6 +76,9 @@ public class EfChecklistItemRepository(WendDbContext db) : IChecklistItemReposit
 
     public async Task<bool> MoveItemAsync(int id, int position, string ownerId)
     {
+        await using var board = await LockBoardOfAsync(id, ownerId);
+        if (board is null) return false;
+
         var item = await Owned(ownerId).FirstOrDefaultAsync(i => i.Id == id);
         if (item is null) return false;
 
@@ -75,21 +92,29 @@ public class EfChecklistItemRepository(WendDbContext db) : IChecklistItemReposit
         siblings.Insert(target, item);
         for (var i = 0; i < siblings.Count; i++) siblings[i].Position = i;
         await db.SaveChangesAsync();
+        await board.CommitAsync();
         return true;
     }
 
     public async Task<bool> DeleteItemAsync(int id, string ownerId)
     {
+        await using var board = await LockBoardOfAsync(id, ownerId);
+        if (board is null) return false;
+
         var item = await Owned(ownerId).FirstOrDefaultAsync(i => i.Id == id);
         if (item is null || item.DeletedAt is not null) return false; // missing or already gone
         item.DeletedAt = DateTime.UtcNow;   // soft delete — the row survives for undo
         await db.SaveChangesAsync();
         await ResequenceAsync(item.CardId, ownerId); // close the gap among the survivors (filter hides this item)
+        await board.CommitAsync();
         return true;
     }
 
     public async Task<bool> RestoreItemAsync(int id, string ownerId)
     {
+        await using var board = await LockBoardOfAsync(id, ownerId);
+        if (board is null) return false;
+
         // Deleted items are in scope here so the soft-deleted row is found from ANY context.
         // FindAsync only returns it while it's still tracked in the same context — the API's
         // per-request contexts read from the DB, where the filter hides it (Plan 7's restore-404
@@ -107,6 +132,7 @@ public class EfChecklistItemRepository(WendDbContext db) : IChecklistItemReposit
         siblings.Insert(index, item);
         for (var i = 0; i < siblings.Count; i++) siblings[i].Position = i;
         await db.SaveChangesAsync();
+        await board.CommitAsync();
         return true;
     }
 
