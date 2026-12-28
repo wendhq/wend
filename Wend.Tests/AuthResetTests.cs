@@ -212,7 +212,7 @@ public class AuthResetTests
 
         await Reset(userId, code, NewPassword);
 
-        // Two columns, two calls. Resetting the count alone leaves a live LockoutEnd and the user
+        // Two columns. Resetting the count alone leaves a live LockoutEnd and the user
         // holds a working password they cannot use for fifteen minutes.
         var user = await Reload("locked@example.test");
         Assert.Multiple(() =>

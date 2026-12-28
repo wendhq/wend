@@ -13,7 +13,7 @@ namespace Wend.Tests;
 /// (user, new address, stamp) is the proof.
 ///
 /// The load-bearing test here is Registering_the_old_address_afterwards_still_works: it is the
-/// only test that observes the abandoned address staying occupied. Without SetUserNameAsync it
+/// only test that observes the abandoned address staying occupied. Without the UserName change it
 /// fails, along with A_valid_link_changes_both_fields..., which also asserts UserName; nothing
 /// else in this repo notices.
 /// </summary>
@@ -98,7 +98,7 @@ public class AuthConfirmEmailChangeTests
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            // Read back off the row after BOTH writes, so the screen reports what the database
+            // Read back off the row after the write, so the screen reports what the database
             // holds rather than what the caller asked for.
             Assert.That(body?.GetValueOrDefault("email"), Is.EqualTo("newer@example.test"));
             Assert.That(user.Email, Is.EqualTo("newer@example.test"), "Email");
@@ -111,7 +111,7 @@ public class AuthConfirmEmailChangeTests
     {
         // THE regression test. ChangeEmailAsync does not touch UserName (verified against
         // release/10.0), and RequireUniqueEmail switches on UserValidator's UserName uniqueness
-        // check as well as the email one, so without SetUserNameAsync the abandoned address stays
+        // check as well as the email one, so without the UserName change the abandoned address stays
         // occupied. A later registration to it then fails DuplicateUserName, which /register
         // answers with 204 and a code-only log line. The caller sees success, no mail is ever sent,
         // and the failure lands on a stranger months later.
@@ -128,7 +128,7 @@ public class AuthConfirmEmailChangeTests
             new { email = "malin@example.test", password = GoodPassword, displayName = "Someone" });
 
         Assert.That(_factory.Email.Sent.Where(s => s.Kind == "confirm"), Is.Not.Empty,
-            "the old address is squatted as a UserName: SetUserNameAsync is missing");
+            "the old address is squatted as a UserName: the UserName change is missing");
     }
 
     [Test]
@@ -234,6 +234,32 @@ public class AuthConfirmEmailChangeTests
             // was fine.
             Assert.That(await ErrorCode(response), Is.EqualTo("taken"));
             Assert.That((await Reload(userId)).Email, Is.EqualTo("malin@example.test"));
+        });
+    }
+
+    [Test]
+    public async Task An_address_taken_only_as_a_user_name_is_409_taken_and_changes_nothing()
+    {
+        var (userId, newEmail, code) = await ArrangeLink("malin@example.test", "newer@example.test");
+        var otherId = await Seed("other@example.test");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<WendUser>>();
+            var other = (await users.FindByIdAsync(otherId))!;
+            Assert.That((await users.SetUserNameAsync(other, "newer@example.test")).Succeeded,
+                Is.True, "arrange failed");
+        }
+
+        var response = await Confirm(userId, newEmail, code);
+
+        // Email and UserName are one write, so a refused UserName must leave Email alone too.
+        await Assert.MultipleAsync(async () =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await ErrorCode(response), Is.EqualTo("taken"));
+            var user = await Reload(userId);
+            Assert.That(user.Email, Is.EqualTo("malin@example.test"), "Email");
+            Assert.That(user.UserName, Is.EqualTo("malin@example.test"), "UserName");
         });
     }
 

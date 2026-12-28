@@ -146,8 +146,8 @@ public class AuthChangeEmailTests
     public async Task An_address_with_a_character_a_user_name_cannot_hold_is_a_bare_400()
     {
         // EmailAddressAttribute accepts o'brien@example.test, but UserName is held to
-        // AllowedUserNameCharacters. Let it through and the confirm step commits Email, then fails
-        // SetUserNameAsync with InvalidUserName: a half-changed account and a false "taken".
+        // AllowedUserNameCharacters. Let it through and the confirm step fails with InvalidUserName:
+        // a link that can never work, sent to a real inbox.
         var userId = await ArrangeSignedIn("malin@example.test");
         _factory.Email.Sent.Clear();
 
@@ -205,7 +205,7 @@ public class AuthChangeEmailTests
     [Test]
     public async Task The_callers_own_stranded_user_name_is_not_treated_as_taken()
     {
-        // The 409 half-changed state, arranged directly: Email is the new address, UserName is
+        // The half-changed state, arranged directly: Email is the new address, UserName is
         // still the old one. Re-requesting the OLD address is the repair path out of it, and
         // excluding self from the lookup is the only thing that makes it reachable. Without it
         // the user gets a silent 204 forever, on the one address they most want back.
@@ -295,7 +295,7 @@ public class AuthChangeEmailTests
 
     /// <summary>
     /// Writes Email straight through the context, leaving UserName behind (the half-changed state
-    /// /confirm-email-change's 409 branch produces). Deliberately corrupt, and deliberately not
+    /// /confirm-email-change could leave before it saved both at once). Deliberately corrupt, and deliberately not
     /// built through UserManager, which would keep the two in step.
     /// </summary>
     private async Task MoveEmailOnly(string userId, string email)

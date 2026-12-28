@@ -60,6 +60,27 @@ public class IdentityConfigurationTests
         Assert.That(result.Succeeded, Is.False);
     }
 
+    [Test]
+    public async Task An_address_the_database_refuses_is_reported_as_taken()
+    {
+        var db = _scope.ServiceProvider.GetRequiredService<WendDbContext>();
+        await TestUsers.SeedAsync(db, "taken@example.test");
+        // Straight through the context, past Identity's own lookup. Only the email is shared, so it
+        // is the index on that column that has to refuse it.
+        var second = NewUser("second@example.test");
+        second.NormalizedUserName = "SECOND@EXAMPLE.TEST";
+        second.NormalizedEmail = "TAKEN@EXAMPLE.TEST";
+        db.Users.Add(second);
+
+        var result = await AccountWrites.ReportTakenAddressAsync(async () =>
+        {
+            await db.SaveChangesAsync();
+            return IdentityResult.Success;
+        });
+
+        Assert.That(result.Errors.Select(e => e.Code), Is.EqualTo(new[] { "DuplicateEmail" }));
+    }
+
     // Not async: there is nothing to await here, and an async method without an await is a
     // CS1998 warning — which this plan's "0 warnings" rule would fail on.
     [Test]

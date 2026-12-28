@@ -73,7 +73,8 @@ public static class AuthEndpoints
                 return Results.NoContent();
             }
 
-            var result = await users.CreateAsync(candidate, password);
+            var result = await AccountWrites.ReportTakenAddressAsync(
+                () => users.CreateAsync(candidate, password));
             if (!result.Succeeded)
             {
                 // Past the validation above, the only failures left are a uniqueness race and
@@ -176,7 +177,7 @@ public static class AuthEndpoints
         // both cases produces a screen that says "this link has expired" when the link is fine and
         // the password was eleven characters.
         group.MapPost("/reset-password", async (ResetPasswordRequest req,
-            UserManager<WendUser> users, AccountWrites accounts, ILoggerFactory loggerFactory) =>
+            UserManager<WendUser> users, AccountWrites accounts) =>
         {
             var password = req.Password ?? "";
 
@@ -211,25 +212,17 @@ public static class AuthEndpoints
             // its next request — SecurityStampValidator runs at TimeSpan.Zero — and kills every
             // outstanding reset token bound to the old stamp. Nothing here says so out loud; the
             // tests are the documentation.
-            var reset = await accounts.RetryAsync(user,
-                () => users.ResetPasswordAsync(user, token, password));
+            //
+            // The lockout goes in the same write, so a wrong guess can never land between the two and
+            // lock the account again. Both columns: LockoutEnd and AccessFailedCount are separate.
+            var reset = await accounts.RetryAsync(user, () =>
+            {
+                user.LockoutEnd = null;
+                user.AccessFailedCount = 0;
+                return users.ResetPasswordAsync(user, token, password);
+            });
             if (!reset.Succeeded)
                 return Results.BadRequest(new { error = "token" });
-
-            // Both, not one: LockoutEnd and AccessFailedCount are separate columns.
-            var lockoutCleared = await accounts.RetryAsync(user,
-                () => users.SetLockoutEndDateAsync(user, null));
-            var countCleared = await accounts.RetryAsync(user,
-                () => users.ResetAccessFailedCountAsync(user));
-            if (!lockoutCleared.Succeeded || !countCleared.Succeeded)
-            {
-                // Still 204: the password genuinely changed, and sending the user round the loop
-                // again would not fix a lockout row. Error CODES only, never the address.
-                loggerFactory.CreateLogger("Wend.Api.AuthEndpoints")
-                    .LogWarning("Password reset succeeded but the lockout was not cleared: {Errors}",
-                        string.Join("; ", lockoutCleared.Errors.Concat(countCleared.Errors)
-                            .Select(e => e.Code)));
-            }
 
             return Results.NoContent();
         });
@@ -332,12 +325,11 @@ public static class AuthEndpoints
             if (address.Length is 0 or > MaxEmailLength) return Results.BadRequest();
             if (!new EmailAddressAttribute().IsValid(address)) return Results.BadRequest();
 
-            // Wend keeps UserName equal to Email, and /confirm-email-change writes it with
-            // SetUserNameAsync, which refuses any character outside AllowedUserNameCharacters
-            // (empty means anything goes, as in Identity's own validator). EmailAddressAttribute is
-            // far more permissive (o'brien@ and føssum@ both pass it), so an address like that
-            // would mint a link that commits Email at confirm time and then fails on UserName,
-            // leaving a half-changed account. Refuse it here, on input alone, so it is not an oracle.
+            // Wend keeps UserName equal to Email, and UserValidator refuses any UserName with a
+            // character outside AllowedUserNameCharacters (empty means anything goes).
+            // EmailAddressAttribute is far more permissive (o'brien@ and føssum@ both pass it), so
+            // an address like that would mint a link that always fails at confirm time. Refuse it
+            // here, on input alone, so it is not an oracle.
             var allowed = users.Options.User.AllowedUserNameCharacters;
             if (!string.IsNullOrEmpty(allowed) && address.Any(c => !allowed.Contains(c)))
                 return Results.BadRequest();
@@ -352,7 +344,7 @@ public static class AuthEndpoints
                 return Results.BadRequest(new { error = "same" });
 
             // BOTH lookups. An address can be occupied as a UserName while free as an Email. That
-            // is exactly the desync SetUserNameAsync exists to prevent, and minting a token for
+            // is exactly the desync /confirm-email-change exists to prevent, and minting a token for
             // one of those would produce a confirmation link that fails at confirm time, sent to a
             // real inbox.
             //
@@ -388,7 +380,7 @@ public static class AuthEndpoints
         // the proof, and the change completes even if the session expired in the meantime.
         group.MapPost("/confirm-email-change", async (ConfirmEmailChangeRequest req,
             UserManager<WendUser> users, AccountWrites accounts, IAuthEmailSender email,
-            HttpResponse response, ILoggerFactory loggerFactory) =>
+            HttpResponse response) =>
         {
             if (req.UserId is not { Length: > 0 } id)
                 return Results.BadRequest(new { error = "token" });
@@ -413,45 +405,28 @@ public static class AuthEndpoints
             // Verifies the token, writes Email and EmailConfirmed, rotates the security stamp, then
             // runs UserValidator through UpdateUserAsync, which is where the parent spec's
             // "uniqueness re-checked at confirm time" actually happens. All verified against
-            // release/10.0. It does NOT touch UserName; that is the next call's whole reason.
-            var changed = await accounts.RetryAsync(user,
-                () => users.ChangeEmailAsync(user, newEmail, token));
+            // release/10.0.
+            //
+            // It does NOT touch UserName, so that is set here and saved by the same write. Wend sets
+            // UserName = Email at registration, and login resolves through NormalizedEmail, so a
+            // forgotten UserName hides from every test that only signs in. But RequireUniqueEmail
+            // switches on UserValidator's UserName uniqueness check too, so the abandoned address
+            // stays occupied, and the next registration to it fails DuplicateUserName, which
+            // /register answers with 204 and a log line. Silent, delayed, and it lands on a stranger.
+            // One write also means the account can never be left half-changed.
+            var changed = await accounts.RetryAsync(user, () =>
+            {
+                user.UserName = newEmail;
+                return users.ChangeEmailAsync(user, newEmail, token);
+            });
             if (!changed.Succeeded)
             {
                 // Two codes, not one. A dead token means "get a new link"; a taken address means
                 // "pick a different address". Collapsing them produces a screen that says the link
                 // expired when the link was fine and somebody took the address four minutes ago.
-                return changed.Errors.Any(e => e.Code == "DuplicateEmail")
+                return changed.Errors.Any(e => e.Code is "DuplicateEmail" or "DuplicateUserName")
                     ? Results.Conflict(new { error = "taken" })
                     : Results.BadRequest(new { error = "token" });
-            }
-
-            // The plan's correctness requirement, not tidiness. Wend sets UserName = Email at
-            // registration and ChangeEmailAsync leaves UserName holding the OLD address forever.
-            // Login keeps working because it resolves through NormalizedEmail, so the bug hides from
-            // every test that only signs in. But RequireUniqueEmail switches on UserValidator's
-            // UserName uniqueness check too, so the abandoned address stays occupied, and the next
-            // registration to it fails DuplicateUserName, which /register answers with 204 and a
-            // log line. Silent, delayed, and it lands on a stranger.
-            //
-            // This call rotates the security stamp a second time (verified), which is harmless:
-            // every session died at the first rotation.
-            var renamed = await accounts.RetryAsync(user,
-                () => users.SetUserNameAsync(user, newEmail));
-            if (!renamed.Succeeded)
-            {
-                // The narrowest path in the plan, and it still needs its branch: /change-email
-                // checks both lookups, and rejects characters UserName cannot hold, precisely so
-            // an address acceptable as an Email is acceptable as a UserName, so what is left
-                // is a genuine race between two confirmations. The account is now half-changed,
-                // which is the state this endpoint exists to prevent, so it must not report
-                // success. It answers "taken", not "token": the link was fine and somebody else
-                // got the address first. A retry with the same link then fails the token check,
-                // because the stamp already rotated. Error CODES only.
-                loggerFactory.CreateLogger("Wend.Api.AuthEndpoints")
-                    .LogWarning("Email changed but the user name was not: {Errors}",
-                        string.Join("; ", renamed.Errors.Select(e => e.Code)));
-                return Results.Conflict(new { error = "taken" });
             }
 
             // Off the response path, like login's nudge. Success only: a notice on a failed attempt
@@ -463,7 +438,7 @@ public static class AuthEndpoints
             // screen has to name the new address. The only other sources are the query string
             // (a caller-controlled value on an anonymous page, which is the reflected-XSS shape the
             // frontend rule forbids) and nothing at all, which leaves the user trusting that what
-            // they typed ten minutes ago is what landed. Read off the user AFTER both writes.
+            // they typed ten minutes ago is what landed. Read off the user AFTER the write.
             //
             // No RefreshSignInAsync, and there must not be one: this request is anonymous and may
             // be arriving from a different browser than the one holding the session, so "refresh
