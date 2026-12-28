@@ -25,7 +25,7 @@ public class EfCardRepository(WendDbContext db) : ICardRepository
 
     public async Task<Card> CreateCardAsync(int listId, string title, string ownerId)
     {
-        // Defence in depth, matching CreateLabelAsync. The endpoint 404s on someone else's list
+        // Defense in depth, matching CreateLabelAsync. The endpoint 404s on someone else's list
         // before reaching here, so the throw means a caller skipped that check — a programming
         // error, not a user-reachable state. Scoping the position count is not enough on its own:
         // a foreign list simply counts 0 and the card would be created in it. Lists carry no query

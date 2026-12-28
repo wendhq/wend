@@ -21,7 +21,7 @@ public class EfListRepository(WendDbContext db) : IListRepository
 
     public async Task<List> CreateListAsync(int boardId, string title, string ownerId)
     {
-        // Defence in depth, matching CreateLabelAsync. The endpoint 404s on someone else's board
+        // Defense in depth, matching CreateLabelAsync. The endpoint 404s on someone else's board
         // before reaching here, so the throw means a caller skipped that check — a programming
         // error, not a user-reachable state. Scoping the position count is not enough on its own:
         // a foreign board simply counts 0 and the list would be created on it.
