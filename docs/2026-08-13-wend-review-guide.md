@@ -91,7 +91,7 @@ Plan 6 is account settings: change password, change email. Spec:
 These are the ones worth your time. Each was found by reading framework source or by the stress test,
 and each has a wrong version that looks right and goes green.
 
-1. **`SetUserNameAsync` must sit alongside `ChangeEmailAsync`**, on the same `user` instance.
+1. **`UserName` must change together with `Email`**, in the same write as `ChangeEmailAsync`.
    `ChangeEmailAsync` does not touch `UserName`, and Wend sets `UserName = Email` at registration — so
    without it, the old address stays occupied as a username forever, and the next person to register it
    fails `DuplicateUserName`, which register answers with **204 and a log line**. Silent success, no
@@ -106,7 +106,7 @@ and each has a wrong version that looks right and goes green.
    Also check that **self is excluded** from the lookup — the caller finding their own address is a
    real state, and it is the repair path out of a half-changed account.
 
-3. **`/confirm-email-change` returns `200 { email }`, read back after both writes**, and the success
+3. **`/confirm-email-change` returns `200 { email }`, read back after the write**, and the success
    screen renders that value — never the `newEmail` from the query string. That query value is
    caller-controlled on an anonymous page, so rendering it is reflected XSS.
    **Check:** neither `code` nor `newEmail` appears anywhere in the DOM after the screen mounts.

@@ -24,6 +24,11 @@ public class WendDbContext(DbContextOptions<WendDbContext> options)
         // registration in Plan 3, which is the first thing that can write it.
         modelBuilder.Entity<WendUser>().Property(u => u.DisplayName).HasMaxLength(100);
 
+        // Identity checks that an address is free and saves afterwards, so two requests at once can
+        // both find it free. Identity's own index on this column is not unique.
+        modelBuilder.Entity<WendUser>().HasIndex(u => u.NormalizedEmail)
+            .HasDatabaseName("EmailIndex").IsUnique();
+
         // Every board belongs to one user; deleting the user erases their boards and everything
         // beneath them via the existing required FKs.
         modelBuilder.Entity<Board>()

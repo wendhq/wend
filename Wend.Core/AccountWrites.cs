@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace Wend.Core;
 
@@ -69,10 +70,33 @@ public class AccountWrites(WendDbContext db, IOptions<IdentityOptions> options)
     {
         for (var tries = 0; tries < MaxTries && await ReloadAsync(user); tries++)
         {
-            var result = await write();
+            var result = await ReportTakenAddressAsync(write);
             if (!LostToAnotherWrite(result)) return result;
         }
         return IdentityResult.Failed(new IdentityErrorDescriber().ConcurrencyFailure());
+    }
+
+    /// <summary>
+    /// Runs one of Identity's own writes. If the database refuses it because another request took the
+    /// address first, the answer is the same as when Identity finds the address taken itself.
+    /// </summary>
+    public static async Task<IdentityResult> ReportTakenAddressAsync(Func<Task<IdentityResult>> write)
+    {
+        try
+        {
+            return await write();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                // The address is both the email and the user name, so either index can refuse it.
+                // Any other index is a bug, and has to surface as one.
+                ConstraintName: "EmailIndex" or "UserNameIndex",
+            })
+        {
+            // No address in the description: callers read the code, and it must never be logged.
+            return IdentityResult.Failed(new IdentityErrorDescriber().DuplicateEmail(""));
+        }
     }
 
     public static bool LostToAnotherWrite(IdentityResult result) =>
