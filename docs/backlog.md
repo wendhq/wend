@@ -160,7 +160,7 @@ Things we've consciously chosen to do *later*, each with the reason and the trig
 - **The mitigation that does exist:** the notice sent to the old address after a successful change
   (Plan 6). It is detection, not prevention — the person detecting it has no move left.
 - **Later:** `/change-email` takes `currentPassword` and verifies it before minting a token, with the
-  same locked-out → 401 / `AccessFailedAsync` / reset-count steps `/change-password` uses. Small, and
+  same `AccountWrites` attempt counting `/change-password` uses. Small, and
   it makes the two endpoints symmetric.
 - **Why deferred:** raised in Plan 6's stress test and consciously left out of Plan 6's scope
   (Malin, 2026-08-13). The endpoints are unreachable from another machine until deployment, so nothing

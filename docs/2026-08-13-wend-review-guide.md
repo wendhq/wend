@@ -113,8 +113,8 @@ and each has a wrong version that looks right and goes green.
 
 4. **`/change-password` does its own lockout accounting.** `ChangePasswordAsync` does none, so without
    it a stolen session gets unlimited guesses at the current password — and a correct guess turns a
-   session that dies on its own into permanent takeover. Look for `AccessFailedAsync` on a wrong
-   current password, `ResetAccessFailedCountAsync` on success, and a locked-out account refused
+   session that dies on its own into permanent takeover. Look for `StartAttemptAsync` before the
+   password check, `ClearAttemptsAsync` when it was right, and a locked-out account refused
    **without the password being checked**.
 
 ### Also verify
