@@ -86,3 +86,9 @@ export const moveText = {
   canceled: (listTitle) => `Move canceled. Back in ${listTitle}.`,
   failed: () => "Couldn't move the card. It is back where it was.",
 };
+
+// Where a card dropped at height y lands. middles: the vertical middle of each active card in the
+// list, top to bottom, without the card being dragged.
+export function dropIndex(middles, y) {
+  return middles.filter((middle) => middle < y).length;
+}

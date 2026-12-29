@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  activeCards, placeOf, stepPlace, withCardAt, serverPosition, moveText,
+  activeCards, placeOf, stepPlace, withCardAt, serverPosition, dropIndex, moveText,
 } from "../../Wend.Api/wwwroot/js/board/arrange.js";
 
 // "A" is an active card, "b*" is a done one. Positions follow the order, as the server sends them.
@@ -135,4 +135,14 @@ test("the words", () => {
   assert.equal(moveText.failed(), "Couldn't move the card. It is back where it was.");
   assert.deepEqual(["first", "last", "left", "right"].map(moveText.edge),
     ["Already first", "Already last", "No list to the left", "No list to the right"]);
+});
+
+test("a drop lands before the first card whose middle is below the pointer", () => {
+  const middles = [100, 160, 220];
+  assert.equal(dropIndex(middles, 40), 0); // above them all, for example over the list's name
+  assert.equal(dropIndex(middles, 99), 0);
+  assert.equal(dropIndex(middles, 101), 1);
+  assert.equal(dropIndex(middles, 200), 2);
+  assert.equal(dropIndex(middles, 900), 3); // over "Add card", or below the list's last card
+  assert.equal(dropIndex([], 50), 0); // an empty list
 });

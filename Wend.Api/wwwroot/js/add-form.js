@@ -1,6 +1,7 @@
 import { escapeHtml } from "./escape.js";
 import { icon } from "/design-system/components/icons.js";
 import { isMenuOpen } from "./menu.js";
+import { afterClick } from "./after-click.js";
 
 // A button that opens an input in place: "Add card", "Add list", "Add board". The button and the form
 // are both in the page and trade places through `hidden`, so opening and closing never redraws
@@ -103,10 +104,7 @@ export function bindAddForms(root, onAdd) {
     if (document.activeElement === document.body) focusAddForm(root, key);
   });
 
-  // An empty input closes when it loses focus. With a mouse, focus moves on mousedown and the click
-  // comes on mouseup: closing in between would move the page under the pointer and the click would
-  // miss. So wait until the button is up and the click has been handled. A drag ends with dragend and
-  // no mouseup.
+  // An empty input closes when it loses focus, after the click that took the focus. See after-click.js.
   root.addEventListener("focusout", (e) => {
     const form = e.target.closest(".add-form");
     if (!form || form.contains(e.relatedTarget)) return;
@@ -117,25 +115,8 @@ export function bindAddForms(root, onAdd) {
       if (slot.input.value.trim() || slot.form.contains(document.activeElement)) return;
       closeAddForm(root, key);
     };
-    if (!mouseIsDown) {
-      setTimeout(closeIfEmpty);
-      return;
-    }
-    const done = new AbortController();
-    for (const type of ["mouseup", "dragend"]) {
-      document.addEventListener(type, () => {
-        done.abort();
-        setTimeout(closeIfEmpty);
-      }, { capture: true, signal: done.signal });
-    }
+    afterClick(closeIfEmpty);
   });
-}
-
-// One pair of listeners for the whole app, so there is nothing to clean up per screen.
-let mouseIsDown = false;
-document.addEventListener("mousedown", () => { mouseIsDown = true; }, { capture: true });
-for (const type of ["mouseup", "dragend"]) {
-  document.addEventListener(type, () => { mouseIsDown = false; }, { capture: true });
 }
 
 // Around a repaint: const drafts = takeDrafts(root); root.innerHTML = ...; putDrafts(root, drafts);

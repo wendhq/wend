@@ -1,5 +1,5 @@
 import { setSelectedListId } from "../prefs.js";
-import { activeCards, placeOf, stepPlace, serverPosition, moveText } from "./arrange.js";
+import { activeCards, placeOf, stepPlace, withCardAt, serverPosition, moveText } from "./arrange.js";
 
 const CARD_GONE = "Couldn't move the card. It no longer exists.";
 
@@ -9,13 +9,44 @@ const CARD_GONE = "Couldn't move the card. It no longer exists.";
 export function createBoardController(model, view, announce, { onBack, onOpenCard, onSaveFailed } = {}) {
   let lists = [];
   let boardId = null;
-  let moving = false; // one card move at a time, however it was started
+  let savingId = null; // the card whose move is being saved. One at a time, however it was started.
+  let mode = null; // move mode: { cardId, home, place }, both as in arrange.js
 
   const listOf = (cardId) => lists.find((l) => (l.cards ?? []).some((c) => c.id === cardId));
+  const cardAt = (place) => activeCards(lists.find((l) => l.id === place.listId))[place.index];
+
+  // byKey: Escape. Otherwise focus or a click went somewhere else, and stays there.
+  function cancelMove(byKey) {
+    const { cardId, home } = mode;
+    mode = null;
+    view.putCardBack(cardId, home, byKey);
+    announce(moveText.canceled(lists.find((l) => l.id === home.listId).title));
+  }
+
+  // An earlier save can finish during move mode, and its reload redraws the board.
+  function resumeMove() {
+    const home = placeOf(lists, mode.cardId);
+    if (!home) {
+      const { listId } = mode.home;
+      mode = null;
+      view.endMove();
+      view.focusListHeading(listId);
+      announce(CARD_GONE);
+      return;
+    }
+    const target = lists.find((l) => l.id === mode.place.listId);
+    const room = target ? activeCards(target).filter((c) => c.id !== mode.cardId).length : 0;
+    mode.home = home;
+    mode.place = target ? { listId: target.id, index: Math.min(mode.place.index, room) } : home;
+    view.showCardAt(mode.cardId, mode.place);
+    view.beginMove(mode.cardId);
+  }
 
   view.bindActions({
     back: () => onBack?.(),
-    openCard: (cardId) => onOpenCard?.(cardId),
+    openCard: (cardId) => {
+      if (cardId !== mode?.cardId && cardId !== savingId) onOpenCard?.(cardId);
+    },
     selectList: (listId) => {
       const list = lists.find((l) => l.id === listId);
       if (!list) return;
@@ -80,6 +111,34 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
         await onSaveFailed(error, "Couldn't move the list. Please try again.", () => { view.focusListMenu(listId); });
       }
     },
+    dropCard: (cardId, place) => moveCard(cardId, place),
+    startMove: (cardId) => {
+      const home = placeOf(lists, cardId);
+      if (!home) return;
+      if (savingId !== null) return announce("Still saving the last move.");
+      mode = { cardId, home, place: home };
+      view.beginMove(cardId);
+      announce(moveText.started(cardAt(home).title));
+    },
+    stepMove: (direction) => {
+      const preview = withCardAt(lists, mode.cardId, mode.place);
+      const step = stepPlace(preview, mode.cardId, direction);
+      if (step.edge) return announce(moveText.edge(step.edge));
+      mode.place = step.place;
+      view.showCardAt(mode.cardId, step.place);
+      const list = withCardAt(lists, mode.cardId, step.place).find((l) => l.id === step.place.listId);
+      announce(moveText.step(list.title, step.place.index + 1, activeCards(list).length));
+    },
+    saveMove: async () => {
+      const { cardId, home, place } = mode;
+      if (serverPosition(lists, cardId, place) === null) return cancelMove(true);
+      mode = null;
+      view.endMove(); // the card stays where it is shown until the reload lands
+      const saved = await moveCard(cardId, place);
+      // On a small screen the view followed the card. Remember that list, as the select does.
+      if (saved && !view.isListShown(home.listId)) setSelectedListId(boardId, place.listId);
+    },
+    cancelMove,
     stepCard: (cardId, direction) => {
       const step = stepPlace(lists, cardId, direction);
       if (step?.place) return moveCard(cardId, step.place);
@@ -108,7 +167,7 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
   // Every card move goes through here: menu, drag and arrow keys. place is { listId, index }, see
   // arrange.js. Answers true when the move was saved.
   async function moveCard(cardId, place) {
-    if (moving) {
+    if (savingId !== null) {
       announce("Still saving the last move.");
       return false;
     }
@@ -118,7 +177,7 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
     const left = activeCards(lists.find((l) => l.id === from.listId));
     const neighbor = left[from.index + 1] ?? left[from.index - 1];
 
-    moving = true;
+    savingId = cardId;
     try {
       await model.moveCard(cardId, place.listId, position);
       const now = placeOf(lists, cardId); // as the reload shows it, another tab may have changed more
@@ -144,7 +203,7 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
       });
       return false;
     } finally {
-      moving = false;
+      savingId = null;
     }
   }
 
@@ -152,5 +211,6 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
     lists = board.lists;
     boardId = board.id;
     view.render(board);
+    if (mode) resumeMove();
   });
 }

@@ -101,9 +101,9 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-.card-list:empty { display: none; }
+.card-list:not(:has(.card-item)) { display: none; }
 /* The line divides cards from the Done strip. Without cards there is nothing to divide. */
-.card-list:empty + .done-strip { border-top: 0; padding-top: 0; }
+.card-list:not(:has(.card-item)) + .done-strip { border-top: 0; padding-top: 0; }
 
 /* --surface-3 and not --card-bg, which is the same white as the list in light mode. */
 .card-item {
@@ -114,6 +114,35 @@
   background: var(--surface-3);
 }
 .card-item:hover { border-color: var(--control-border); }
+
+/* Being moved with the arrow keys. A real outline, so forced colors shows it too. */
+.card-item.is-moving {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-3));
+  scroll-margin: var(--space-4); /* room for the outline when a step scrolls */
+}
+
+/* Focus stays on the title button the whole time, so the outline above is its focus ring too. */
+.card-item.is-moving .card-chip:focus-visible { outline: none; box-shadow: none; }
+
+.card-item.is-dragging { opacity: 0.5; }
+
+/* Where a dragged card lands. Drawn in the gap between two cards, so nothing moves. */
+[data-drop] { position: relative; }
+[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  block-size: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-strong);
+}
+[data-drop="before"]::after { inset-block-start: -7px; }
+[data-drop="after"]::after { inset-block-end: -7px; }
+@media (forced-colors: active) {
+  [data-drop]::after { background: Highlight; forced-color-adjust: none; }
+}
 
 /* The whole left part opens the card. */
 .card-chip {

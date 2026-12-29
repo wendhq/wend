@@ -4,7 +4,9 @@ import { getPrefs, getSelectedListId } from "../prefs.js";
 import { icon } from "/design-system/components/icons.js";
 import { renderMenu, bindMenus, isMenuOpen } from "../menu.js";
 import { renderAddForm, bindAddForms, focusAddForm, takeDrafts, putDrafts } from "../add-form.js";
-import { activeCards } from "./arrange.js";
+import { activeCards, placeOf } from "./arrange.js";
+import { createMoveMode } from "./move-mode.js";
+import { bindDrag } from "./drag.js";
 
 // Renders one board: back link, title and "Add list" on one row, the list switcher for small screens,
 // and the row of lists. Each list has a menu, its active cards (each with a menu), a collapsible Done
@@ -14,6 +16,9 @@ export function createBoardView(root) {
   let lastBoard = null;
   const ui = { doneOpenLists: new Set(), renamingId: null, selectedListId: null };
   const wide = matchMedia("(min-width: 768px)"); // the same step as in app.css
+  const moveMode = createMoveMode(root, { showOnly });
+  // Not for touch: a long press on a card would start a drag.
+  const mouse = matchMedia("(hover: hover) and (pointer: fine)");
 
   function render(board) {
     lastBoard = board;
@@ -141,7 +146,7 @@ export function createBoardView(root) {
                 <span class="card-progress"><span class="card-progress-fill" style="width:${Math.round((card.checklistDone / card.checklistTotal) * 100)}%"></span></span>` : "";
     const data = { cardId: card.id };
     return `
-            <li class="card-item" data-card-id="${card.id}" data-list-id="${list.id}">
+            <li class="card-item" data-card-id="${card.id}" data-list-id="${list.id}"${mouse.matches ? ' draggable="true"' : ""}>
               ${getPrefs().showCardDone ? `<label class="card-done-hit">
                 <input type="checkbox" class="card-done-toggle" data-action="toggle-done" data-card-id="${card.id}"
                   aria-label="Mark done: ${escapeHtml(card.title)}" />
@@ -156,6 +161,7 @@ export function createBoardView(root) {
                 id: `menu-card-${card.id}`,
                 name: `More actions: ${card.title}`,
                 items: [
+                  (lists.length > 1 || cards.length > 1) && { action: "card-arrows", label: "Move with arrow keys", data },
                   index > 0 && { action: "card-up", label: "Move up", data },
                   index < cards.length - 1 && { action: "card-down", label: "Move down", data },
                   ...lists.filter((l) => l.id !== list.id).map((l) => ({
@@ -199,7 +205,10 @@ export function createBoardView(root) {
   const find = (selector) => root.querySelector(selector);
 
   function focusHeading() { moveFocus(find(".board-heading")); }
-  function focusListHeading(listId) { moveFocus(find(`#list-${listId}-title`)) || focusHeading(); }
+  function focusListHeading(listId) {
+    if (find(`#list-${listId}-title`) && !isListShown(listId)) showList(listId);
+    moveFocus(find(`#list-${listId}-title`)) || focusHeading();
+  }
   function focusListMenu(listId) { moveFocus(find(`[popovertarget="menu-list-${listId}"]`)) || focusHeading(); }
   function focusListDoneToggle(listId) {
     moveFocus(find(`.list-card[data-list-id="${listId}"] .done-toggle`)) || focusHeading();
@@ -229,6 +238,24 @@ export function createBoardView(root) {
     ui.selectedListId = listId;
     paint();
   }
+  // The same without a redraw, for a card that is being moved.
+  function showOnly(listId) {
+    if (wide.matches) return; // every list shows
+    ui.selectedListId = listId;
+    for (const list of root.querySelectorAll(".list-card")) {
+      list.classList.toggle("is-current", Number(list.dataset.listId) === listId);
+    }
+    find(".list-switcher").value = listId;
+  }
+
+  function beginMove(cardId) {
+    reveal(cardId);
+    moveMode.begin(cardId);
+  }
+  function showCardAt(cardId, place) {
+    showOnly(place.listId);
+    moveMode.place(cardId, place);
+  }
 
   function startListRename(listId) {
     ui.renamingId = listId;
@@ -246,6 +273,14 @@ export function createBoardView(root) {
 
   function bindActions(handlers) {
     bindMenus(root);
+    moveMode.bind(handlers);
+    bindDrag(root, {
+      isHome: (cardId, place) => {
+        const home = placeOf(lastBoard.lists, cardId);
+        return home?.listId === place.listId && home.index === place.index;
+      },
+      onDrop: handlers.dropCard,
+    });
     bindAddForms(root, (form, title) => (form.dataset.action === "create"
       ? handlers.create(title)
       : handlers.createCard(Number(form.dataset.listId), title)));
@@ -267,6 +302,7 @@ export function createBoardView(root) {
       switch (button.dataset.action) {
         case "back": return handlers.back();
         case "open-card": return handlers.openCard(cardId);
+        case "card-arrows": return handlers.startMove(cardId);
         case "card-up": return handlers.stepCard(cardId, "up");
         case "card-down": return handlers.stepCard(cardId, "down");
         case "card-move-to": return handlers.moveCardTo(cardId, listId);
@@ -301,5 +337,6 @@ export function createBoardView(root) {
     render, bindActions, showList, isListShown,
     focusHeading, focusListHeading, focusListMenu, focusListDoneToggle,
     focusAddList, focusAddCard, focusCard, focusCardMenu,
+    beginMove, showCardAt, endMove: moveMode.stop, putCardBack: moveMode.putBack,
   };
 }

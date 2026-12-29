@@ -61,6 +61,15 @@ function reportSaveFailure(error, message) {
   else reportFailure(message);
 }
 
+// The browser opens a file that is dropped on the page. Refuse it on every screen.
+for (const type of ["dragover", "drop"]) {
+  window.addEventListener(type, (e) => {
+    if (!e.dataTransfer?.types.includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "none";
+  });
+}
+
 // Each navigation mounts its module on a FRESH root element. The previous module's delegated
 // listeners are discarded with the old element: no cross-talk, no leaks. isCurrent() turns false
 // once another screen is mounted, so a late answer can't replace the screen the user is on.
