@@ -12,6 +12,9 @@ import { api } from "./api.js";
 import { createToast } from "./toast.js";
 import { setTitle } from "./title.js";
 import { renderLoadError } from "./load-error.js";
+import { createLandingModel } from "./landing/model.js";
+import { createLandingView } from "./landing/view.js";
+import { createLandingController } from "./landing/controller.js";
 import { createSettingsModel } from "./settings/model.js";
 import { createSettingsView } from "./settings/view.js";
 import { createSettingsController } from "./settings/controller.js";
@@ -40,6 +43,7 @@ import { createConfirmEmailController } from "./auth/confirm-email/controller.js
 const announce = createAnnouncer(document.getElementById("status"));
 const toast = createToast(document.getElementById("toast-region"));
 const app = document.getElementById("app");
+const signInLink = document.getElementById("signin-link");
 
 const SESSION_EXPIRED = "Your session expired. Please sign in again.";
 const ME_TIMEOUT_MS = 10_000;
@@ -77,6 +81,7 @@ let screen = 0;
 function mount(build) {
   const mine = ++screen;
   setTitle(); // plain "Wend" until the new screen knows its name
+  signInLink.hidden = true; // only the landing page shows it, and turns it on itself
   app.replaceChildren();
   const root = document.createElement("div");
   app.append(root);
@@ -359,6 +364,8 @@ function showLogin(reason) {
     const view = createLoginView(root);
     createLoginController(model, view, announce, {
       onSignedIn: () => {
+        // Leave /login behind: a refresh there would show the form to someone who is signed in.
+        history.replaceState(null, "", "/");
         showAppChrome();
         showOverview(null, true);
       },
@@ -455,7 +462,7 @@ function showConfirmEmailChange() {
   });
 }
 
-// The gate: one call decides between the app and the login screen. /me answering 401 here is an
+// The gate: one call decides between the app and the landing page. /me answering 401 here is an
 // ordinary expected outcome, not an error to report. Until it answers, only the header shows. No
 // answer in ten seconds counts as a failed load.
 function showHome() {
@@ -466,10 +473,33 @@ function showHome() {
         showAppChrome();
         showOverview(null, isRetry); // first paint: no forced focus, the skip link is available
       },
-      onSignedOut: () => showLogin(),
+      onSignedOut: showLanding,
     }).load();
   });
 }
+
+// What / shows to someone who is not signed in. Signing out and a session that ends while Wend is open
+// go to the sign-in form instead.
+function showLanding() {
+  // After "Try again" focus was on a button that is gone now. On a first visit nothing has focus, and
+  // it stays that way, so the skip link comes first.
+  const hadFocus = app.contains(document.activeElement);
+  hideAppChrome();
+  toast.dismissAll();
+  mount((root) => {
+    const model = createLandingModel();
+    const view = createLandingView(root);
+    createLandingController(model, view, announce);
+  });
+  signInLink.hidden = false;
+  if (hadFocus && document.activeElement === document.body) focusScreenHeading();
+}
+
+// The Back button after signing in can bring the landing page back from the browser's memory, without
+// running anything. Ask again who is there.
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted && app.querySelector(".landing")) showHome();
+});
 
 // The server renders the SPA shell for every non-API path, so the client owns routing. Auth screens
 // are reached by URL because an emailed link has to land somewhere, and because /login has to be
