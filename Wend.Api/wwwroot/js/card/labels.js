@@ -53,7 +53,7 @@ export function renderLabels(card, palette, ui) {
     </section>`;
 }
 
-// The create / edit form (name + six colour swatches), prefilled when editing.
+// The create / edit form (name + six color swatches), prefilled when editing.
 function labelForm(ui, palette) {
   const editing = ui.mode === "edit" ? palette.find((l) => l.id === ui.editingId) : null;
   const name = editing ? editing.name : "";
@@ -75,7 +75,7 @@ function labelForm(ui, palette) {
         <input class="input" name="name" data-draft="label-${editing?.id ?? "new"}" value="${escapeHtml(name)}" maxlength="50" required />
       </label>
       <fieldset class="swatches">
-        <legend>Colour</legend>
+        <legend>Color</legend>
         ${swatches}
       </fieldset>
       <div class="label-form-actions">

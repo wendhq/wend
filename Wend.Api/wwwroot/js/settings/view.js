@@ -24,7 +24,7 @@ export function createSettingsView(root) {
             <option value="light"${prefs.theme === "light" ? " selected" : ""}>Light</option>
           </select>
         </div>
-        <p class="setting-hint" id="hint-theme">Wend is dark by default. Light keeps the same brand colours on a light ground. Your choice is remembered on this device.</p>
+        <p class="setting-hint" id="hint-theme">Wend is dark by default. Light keeps the same brand colors on a light ground. Your choice is remembered on this device.</p>
 
         <label class="setting-row">
           <input type="checkbox" data-action="toggle-pref" data-pref="showCardDone"

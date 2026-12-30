@@ -258,14 +258,14 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 .card-detail [type="date"] { max-inline-size: 12rem; }
 .card-detail .textarea { min-block-size: 8rem; field-sizing: content; /* grows with the notes */ resize: vertical; }
 
-/* No border until hover, like the menu dots on the board. */
-.card-rail .icon-btn { border-color: transparent; color: var(--text-muted); }
-.card-rail .icon-btn:hover { border-color: var(--control-border); color: var(--text); }
+/* Icon buttons have no border until hover, like the menu dots on the board. The last one in a row
+   moves its padding out, so its icon ends at the edge of the content. */
+.card-view .icon-btn { border-color: transparent; color: var(--text-muted); }
+.card-view .icon-btn:hover { border-color: var(--control-border); color: var(--text); }
 
 /* A long name wraps beside its buttons. They only go under it with very large text. */
 .label-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); }
 .label-toggle { flex: 1 1 6rem; min-inline-size: 0; max-inline-size: 100%; }
-/* The padding inside the last button moves out, so its icon ends at the edge of the rail's content. */
 .label-row-actions { display: flex; margin-inline: auto -0.75rem; }
 .label-create-open { justify-content: flex-start; text-align: start; padding-inline: 0; gap: 0.75rem; border-color: transparent; color: var(--text-muted); }
 .label-create-open:hover { color: var(--text); }
@@ -278,12 +278,12 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 .checklist-section .card-section-heading { margin-block-end: 0; }
 .checklist-count { color: var(--text-muted); font-weight: 400; }
 .checklist-row, .done-item-row { flex-wrap: wrap; }
-.done-item-row .icon-btn { margin-inline-start: auto; }
-.checklist-row .rename-trigger { flex: 1 1 8rem; inline-size: auto; }
+.done-item-row .icon-btn { margin-inline: auto -0.75rem; }
+.checklist-row .rename-trigger { flex: 1 1 7rem; inline-size: auto; }
 .checklist-check { flex: none; display: grid; place-items: center start; inline-size: 2rem; min-block-size: var(--control-height); cursor: pointer; }
 /* On a phone the buttons go under the input instead of squeezing it. */
 .checklist-row .rename-form { flex-basis: 12rem; }
-.item-actions { margin-inline-start: auto; }
+.item-actions { margin-inline: auto -0.75rem; }
 .item-form { display: flex; gap: var(--space-2); }
 .item-form .input { flex: 1; min-inline-size: 0; }
 
@@ -419,9 +419,9 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 
 /* ---- Labels ----------------------------------------------------------- */
 
-/* Curated palette. Each key sets a bright text colour (`--chip`) used for the
+/* Curated palette. Each key sets a bright text color (`--chip`) used for the
    label text, a faint same-hue wash behind it, and a matching border. The name
-   is always rendered, so colour is never the only signal. */
+   is always rendered, so color is never the only signal. */
 .label-chip {
   --chip: #aab6c6;
   display: inline-flex;
@@ -463,7 +463,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 .label-list { list-style: none; margin: 0; padding: 0; }
 .label-toggle { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; min-height: 44px; }
 
-/* Create / edit form (name + colour swatches). */
+/* Create / edit form (name + color swatches). */
 .swatches { display: flex; flex-wrap: wrap; gap: 0.5rem; border: 0; padding: 0; margin: 0 0 0.6rem; }
 .swatches legend { font-size: var(--text-sm); font-weight: 600; padding: 0; }
 .swatch { display: inline-flex; flex-direction: column; align-items: center; gap: 0.2rem; cursor: pointer; min-width: 44px; }
@@ -533,7 +533,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   align-items: center;
   min-height: 44px; /* touch target */
 }
-.item-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.item-actions { display: flex; flex-wrap: wrap; }
 /* Done strip: dimmed, struck-through rows behind a disclosure. */
 .done-strip {
   border-top: 1px solid;
@@ -546,7 +546,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 /* Auth screens — mobile-first: a single column that simply gets a max width on larger screens.
    Every custom property below is a real design-system token (checked against
    design-system/tokens/): the scale is --space-1..9, radii are --radius-sm/md/lg/xl/pill,
-   --text-muted and --danger are colours, and --text-sm is a font size. */
+   --text-muted and --danger are colors, and --text-sm is a font size. */
 .auth-view {
   display: flex;
   flex-direction: column;
