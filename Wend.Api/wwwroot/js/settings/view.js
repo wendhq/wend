@@ -31,7 +31,7 @@ export function createSettingsView(root) {
             aria-describedby="hint-showCardDone" ${prefs.showCardDone ? "checked" : ""} />
           <span>Show card Done checkboxes</span>
         </label>
-        <p class="setting-hint" id="hint-showCardDone">Adds a done checkbox to every card, so cards can be tucked into the board's Done area.</p>
+        <p class="setting-hint" id="hint-showCardDone">Adds a done checkbox to every card on the board, so cards can be tucked into the board's Done area.</p>
         <label class="setting-row">
           <input type="checkbox" data-action="toggle-pref" data-pref="alwaysShowDeleteCard"
             aria-describedby="hint-alwaysShowDeleteCard" ${prefs.alwaysShowDeleteCard ? "checked" : ""} />

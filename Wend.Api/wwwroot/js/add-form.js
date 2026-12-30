@@ -141,6 +141,6 @@ export function putDrafts(root, drafts) {
     input.value = value;
     if (!focused) continue;
     input.focus({ preventScroll: true });
-    input.setSelectionRange(start, end);
+    if (start !== null) input.setSelectionRange(start, end);
   }
 }

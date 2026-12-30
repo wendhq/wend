@@ -30,6 +30,7 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
             try {
                 await model.save({title, description, dueDate});
                 announce("Card saved.");
+                view.focusSaveNotes();
             } catch (error) {
                 await onSaveFailed(error, "Couldn't save the card. Please try again.");
             }
@@ -56,6 +57,7 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 await model.addItem(text);
                 announce("Item added.");
                 view.focusAddInput(); // consecutive adds flow without re-tabbing
+                return true;
             } catch (error) {
                 await onSaveFailed(error, "Couldn't add the item. Please try again.");
             }
