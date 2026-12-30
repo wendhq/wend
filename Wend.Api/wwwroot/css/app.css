@@ -212,6 +212,58 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 }
 .card-done-hit + .card-chip { padding-inline-start: 0; }
 
+/* ---- Boards page --------------------------------------------------------- */
+
+.boards-empty { max-inline-size: 60ch; text-wrap: balance; margin-block-end: var(--space-4); }
+
+/* auto-fill and not auto-fit, so two boards don't stretch across a wide screen. */
+.board-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+}
+/* A low row on a phone, so many boards fit on the screen. A tile from 768 px. */
+.board-tile {
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: 4rem;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+.board-tile:hover { border-color: var(--control-border); }
+/* The name fills the tile, so all of it opens the board. */
+.board-open {
+  flex: 1;
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+}
+.board-tile .menu-button { align-self: center; }
+.board-tile .rename-form { flex-wrap: wrap; align-content: flex-start; } /* Save goes under the input at 200 % text */
+.board-tile .rename-form .input { flex: 1 1 8rem; }
+
+.board-tile-add { border: 1px dashed var(--control-border); background: none; }
+.board-tile-add .add-slot { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
+.board-tile-add .add-button { flex: 1; border-color: transparent; }
+
+@media (min-width: 768px) {
+  #app:has(.board-tiles) { max-width: 75rem; }
+  .board-tile { min-block-size: 7rem; }
+  .board-open { align-items: flex-start; }
+  .board-tile .menu-button { align-self: flex-end; } /* the lower right corner */
+}
+
 /* ---- Card screen --------------------------------------------------------- */
 
 /* One column on a phone, in page order: title, rail, notes and checklist. */
@@ -364,34 +416,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   padding: 1rem;
 }
 
-.board-form {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-}
-
-.board-form input {
-  flex: 1;
-}
-
-.board-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.board-list li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.empty {
-  opacity: 0.7;
-}
+.empty { color: var(--text-muted); }
 
 /* Screen-reader-only: present in the accessibility tree, invisible on screen. */
 .visually-hidden {
@@ -409,12 +434,6 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 @media (min-width: 768px) {
   #app { padding: 2rem; }
   .app-header { padding-inline: 2rem; } /* same edges as the screen below it */
-}
-
-/* Board overview — the board name is a button that opens the board. */
-.board-open {
-  flex: 1;
-  text-align: left;
 }
 
 /* ---- Labels ----------------------------------------------------------- */
@@ -710,7 +729,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   inset: 0;
   margin: auto;
   inline-size: max-content;
-  min-inline-size: 11rem;
+  min-inline-size: min(11rem, calc(100vw - 2rem));
   max-inline-size: min(20rem, calc(100vw - 2rem));
   max-block-size: min(24rem, calc(100dvh - 2rem));
   overflow-y: auto;

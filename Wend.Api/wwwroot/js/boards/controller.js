@@ -1,39 +1,45 @@
-// Wires board actions to the model, announces results, returns focus, surfaces failures.
-// onOpen(boardId) is called when a board is opened — main.js navigates to its view.
-// onSaveFailed(error, message, afterReload) is main.js's screenLoader().saveFailed.
+// Wires board actions to the model, announces results and returns focus. onOpen(boardId) goes to a
+// board. onSaveFailed(error, message, afterReload) is main.js's screenLoader().saveFailed.
 export function createBoardsController(model, view, announce, { onOpen, onSaveFailed } = {}) {
+  let boards = [];
+
   view.bindActions({
     open: (id) => onOpen?.(id),
     create: async (title) => {
-      if (!title) return;
       try {
         await model.create(title);
         announce("Board added.");
-        view.focusNewBoardInput();
+        return true;
       } catch (error) {
+        // No reload: it could take the typed text with it.
         await onSaveFailed(error, "Couldn't add the board. Please try again.");
+        return false;
       }
     },
     rename: async (id, text) => {
       try {
         await model.rename(id, text);
         announce("Board renamed.");
-        view.focusRenameTrigger(id);
+        view.focusBoardMenu(id);
       } catch (error) {
-        await onSaveFailed(error, "Couldn't rename the board. Please try again.", () => view.focusRenameTrigger(id));
+        await onSaveFailed(error, "Couldn't rename the board. Please try again.", () => { view.focusBoardMenu(id); });
       }
     },
     delete: async (id) => {
-      // Deleting a whole board is a big destructive action → confirm (per spec).
-      if (!confirm("Delete this board and everything in it?")) return;
+      const title = boards.find((b) => b.id === id)?.title ?? "this board";
+      if (!confirm(`Delete "${title}" and everything in it?`)) return;
       try {
         await model.remove(id);
         announce("Board deleted.");
-        view.focusNewBoardInput();
+        view.focusAddBoard();
       } catch (error) {
-        await onSaveFailed(error, "Couldn't delete the board. Please try again.", () => view.focusOpen(id));
+        await onSaveFailed(error, "Couldn't delete the board. Please try again.", () => { view.focusBoardMenu(id); });
       }
     },
   });
-  model.subscribe((boards) => view.render(boards));
+
+  model.subscribe((next) => {
+    boards = next;
+    view.render(next);
+  });
 }
