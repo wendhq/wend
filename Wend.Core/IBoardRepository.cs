@@ -10,6 +10,7 @@ namespace Wend.Core;
 public interface IBoardRepository
 {
     Task<IReadOnlyList<Board>> GetBoardsAsync(string ownerId);
+    Task<IReadOnlyList<BoardSummary>> GetBoardSummariesAsync(string ownerId);
     Task<Board?> GetBoardAsync(int id, string ownerId);
     Task<Board> CreateBoardAsync(string title, string ownerId);
     Task<bool> RenameBoardAsync(int id, string newTitle, string ownerId);

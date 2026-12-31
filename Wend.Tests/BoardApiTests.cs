@@ -42,6 +42,22 @@ public class BoardApiTests
     }
 
     [Test]
+    public async Task The_board_list_carries_the_picture_and_not_the_owner()
+    {
+        var board = await (await _client.PostAsJsonAsync("/api/boards", new { title = "Sprint 1" }))
+            .Content.ReadFromJsonAsync<Board>();
+        var list = await (await _client.PostAsJsonAsync($"/api/boards/{board!.Id}/lists", new { title = "To do" }))
+            .Content.ReadFromJsonAsync<List>();
+        var card = await (await _client.PostAsJsonAsync($"/api/lists/{list!.Id}/cards", new { title = "Card" }))
+            .Content.ReadFromJsonAsync<Card>();
+        await _client.PutAsJsonAsync($"/api/cards/{card!.Id}", new { title = "Card", dueDate = "2027-01-04" });
+
+        // The exact text, because the frontend reads these names and nothing else should leave the server.
+        Assert.That(await _client.GetStringAsync("/api/boards"), Is.EqualTo(
+            $$"""[{"id":{{board.Id}},"title":"Sprint 1","listCount":1,"cardCount":1,"nextDue":"2027-01-04","lists":[{"cards":[{"titleLength":4,"done":false,"labelColours":[]}]}]}]"""));
+    }
+
+    [Test]
     public async Task Posting_a_blank_title_is_rejected()
     {
         var response = await _client.PostAsJsonAsync("/api/boards", new { title = "   " });

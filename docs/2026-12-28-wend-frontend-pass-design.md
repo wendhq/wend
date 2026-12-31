@@ -147,6 +147,13 @@ A full page. Title, notes and checklist on the left, and a side rail on the righ
 
 A heading, then a grid of tiles. Each tile has the board name, which opens the board, and a menu with Rename and Delete. Delete asks first, as today, and now names the board. "Add board" is the last tile and opens an input in place, with the same rules as "Add card". With no boards yet, a short line explains what a board is above that tile.
 
+Changed 31.12.2026, from a rendered mockup: plain tiles looked empty.
+
+- **Picture:** each tile shows its board in miniature. Lists are columns, cards carry their label colors, and done cards are faded and last. It shows at most five lists and six cards per list. Behind it is a tint of the label color the picture uses most, or gray without labels. A board without lists says "No lists yet".
+- **Facts:** the number of lists and cards, and "Due 04.01.2027", the earliest due date on a card that isn't done. They are part of the button's name, because the picture is hidden from screen readers.
+- **Width:** the page uses the full window, and a wider one gets more tiles in a row. Below 768 px a tile is a row with the first three lists.
+- **Data:** `GET /api/boards` sends the counts, the date and the picture. It sends the length of a card's title and never the title, and no longer sends the owner's id. No new endpoint and no database change.
+
 ## Labels in light mode
 
 The label text colors are made for dark backgrounds. Measured on the tinted chip on white they reach 1.42:1 to 2.01:1, and WCAG asks for 4.5:1. Dark mode is fine at 6.12:1 or more and does not change. The colors live in Wend's own `app.css`, not in the design system.
@@ -164,7 +171,7 @@ The label text colors are made for dark backgrounds. Measured on the tinted chip
 
 - **Unit tests** for `arrange.js`, `formatDate`, `escapeHtml` and the landing model with Node's built-in runner (`node --test`). No packages and no `package.json`. They live in `Wend.Tests/js/`, outside `wwwroot`, so they are never served. The cases include done cards between active ones, a move down in the same list, the end of the same list and of another list, an empty list, a drop in place, the edges and a missing date.
 - **One new step in `ci.yml`**, in the job that is already required. It pins Node 26 and uses `shopt -s failglob`, because `node --test` passes when it finds no test files. I prove it red twice before I trust it: once with a failing test, once with a wrong path.
-- **`dotnet test`** stays green. No C# behavior changes.
+- **`dotnet test`** stays green. The only C# change is what `GET /api/boards` sends.
 - **Browser check** of every screen at 320, 768, 1024, 1280, 1600 and 1920 px, in dark and light: no sideways page scroll, 44 px controls, shared bottom edges, label contrast read from the running app.
 - **Rough data** for the same check: an empty board, 20 lists, 100 cards in one list, a 200-character title without spaces, emoji, and a card, list and board named `x" onfocus="alert(1)`.
 - **Things going wrong:** API stopped, slow and answering 500 on `/`. Network off during a move and during an add. The card deleted in a second tab. Two quick drags on a slow connection. A file dropped on the board. An error while an Undo toast is showing. A refresh right after signing in. Each emailed link opened signed out.
