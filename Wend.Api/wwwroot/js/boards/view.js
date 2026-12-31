@@ -1,9 +1,12 @@
 import { escapeHtml } from "../escape.js";
+import { formatDate } from "../text.js";
+import { icon } from "/design-system/components/icons.js";
+import { pictureTint, lineWidth, countFacts, openName } from "./picture.js";
 import { renderMenu, bindMenus, isMenuOpen } from "../menu.js";
 import { renderAddForm, bindAddForms, focusAddForm, takeDrafts, putDrafts } from "../add-form.js";
 
-// The boards page: a tile per board, and "Add board" as the last tile. No fetch, no logic. Holds only
-// which board is being renamed.
+// The boards page: a tile per board, with the board in miniature, and "Add board" as the last tile.
+// No fetch, no logic. Holds only which board is being renamed.
 export function createBoardsView(root) {
   let lastBoards = [];
   const ui = { renamingId: null };
@@ -27,11 +30,22 @@ export function createBoardsView(root) {
     putDrafts(root, drafts);
   }
 
-  function renderTile({ id, title }) {
+  function renderPicture(lists) {
+    const labels = (colours) => colours.length
+      ? `<span class="picture-labels">${colours.map((c) => `<span class="label-chip--${c}"></span>`).join("")}</span>` : "";
+    const card = ({ titleLength, done, labelColours }) =>
+      `<span class="picture-card${done ? " is-done" : ""}">${labels(labelColours)}<span class="picture-line" style="inline-size:${lineWidth(titleLength)}%"></span></span>`;
+    const columns = lists.map(({ cards }) => `<span class="picture-list">${cards.map(card).join("")}</span>`).join("");
+    return `<span class="board-picture label-chip--${pictureTint(lists)}" aria-hidden="true">${columns || `<span class="picture-empty">No lists yet</span>`}</span>`;
+  }
+
+  function renderTile(board) {
+    const { id, title, nextDue, lists } = board;
     const name = escapeHtml(title);
     if (ui.renamingId === id) {
       return `
-        <li class="board-tile">
+        <li class="board-tile is-renaming">
+          ${renderPicture(lists)}
           <form class="rename-form" data-action="save-rename" data-id="${id}">
             <input class="input" name="text" data-draft="rename-${id}" value="${name}" aria-label="Board name" maxlength="200" required />
             <button type="submit" class="btn btn-primary">Save</button>
@@ -40,7 +54,16 @@ export function createBoardsView(root) {
     }
     return `
         <li class="board-tile">
-          <button type="button" class="board-open" data-action="open" data-id="${id}" aria-label="Open board: ${name}">${name}</button>
+          <button type="button" class="board-open" data-action="open" data-id="${id}" aria-label="${escapeHtml(openName(board))}">
+            ${renderPicture(lists)}
+            <span class="board-text">
+              <span class="board-name">${name}</span>
+              <span class="board-facts">
+                ${countFacts(board).map((fact) => `<span>${fact}</span>`).join("")}
+                ${nextDue ? `<span class="board-due">${icon("calendar", { size: 14 })}Due ${formatDate(nextDue)}</span>` : ""}
+              </span>
+            </span>
+          </button>
           ${renderMenu({
             id: `menu-board-${id}`,
             name: `More actions: ${title}`,

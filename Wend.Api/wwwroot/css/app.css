@@ -218,50 +218,143 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 
 /* auto-fill and not auto-fit, so two boards don't stretch across a wide screen. */
 .board-tiles {
+  container-type: inline-size;
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   gap: var(--space-3);
 }
-/* A low row on a phone, so many boards fit on the screen. A tile from 768 px. */
+/* A row on a phone: picture, text, menu. From 768 px the picture is on top. The open button covers the
+   whole tile and lends its grid to its parts, so the menu can sit beside the text and on top of the
+   button. No overflow: hidden, it would clip the focus ring. */
 .board-tile {
-  display: flex;
+  --tile-corner: calc(var(--radius-lg) - 1px);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   min-inline-size: 0;
-  min-block-size: 4rem;
-  padding: var(--space-2);
+  min-block-size: 5.5rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-2);
 }
 .board-tile:hover { border-color: var(--control-border); }
-/* The name fills the tile, so all of it opens the board. */
 .board-open {
-  flex: 1;
+  grid-area: 1 / 1 / -1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   min-inline-size: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
+  padding: 0;
+  border-radius: var(--tile-corner);
   color: var(--text);
-  font-weight: 600;
   text-align: start;
-  overflow-wrap: anywhere;
-  display: flex;
-  align-items: center;
 }
-.board-tile .menu-button { align-self: center; }
-.board-tile .rename-form { flex-wrap: wrap; align-content: flex-start; } /* Save goes under the input at 200 % text */
+.board-text {
+  grid-column: 2;
+  align-self: center;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) 0 var(--space-2) var(--space-3); /* the menu button brings its own space */
+}
+.board-name { font-weight: 600; overflow-wrap: anywhere; }
+.board-facts { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); color: var(--text-muted); font-size: 0.8125rem; }
+.board-due { display: inline-flex; align-items: center; gap: var(--space-1); }
+.board-tile .menu-button { grid-column: 3; grid-row: 1; align-self: center; margin-inline-end: var(--space-1); }
+.board-tile .rename-form {
+  grid-column: 1 / -1;
+  flex-wrap: wrap; /* Save goes under the input at 200 % text */
+  align-content: center;
+  padding: var(--space-3);
+}
 .board-tile .rename-form .input { flex: 1 1 8rem; }
 
-.board-tile-add { border: 1px dashed var(--control-border); background: none; }
+/* The board in miniature. Hidden until there is room for it beside the text, also with large text. */
+.board-picture {
+  display: none;
+  grid-column: 1;
+  inline-size: 6.5rem;
+  gap: 3px;
+  padding: var(--space-2);
+  border-start-start-radius: var(--tile-corner);
+  border-end-start-radius: var(--tile-corner);
+  background: color-mix(in srgb, var(--chip) 16%, var(--surface-1));
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-align: center;
+  forced-color-adjust: none; /* the labels are background colors, which forced colors would remove */
+}
+.picture-list {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  max-inline-size: 50%; /* one list looks like a list, not like the whole board */
+  max-block-size: 4.5rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+.picture-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 3px;
+  background: var(--surface-4);
+}
+.picture-card.is-done { opacity: 0.45; }
+.picture-labels { display: flex; gap: 2px; }
+.picture-labels > span { flex: 0 1 1.125rem; block-size: 4px; border-radius: 2px; background: var(--chip); }
+.picture-line { block-size: 3px; border-radius: 2px; background: var(--text-faint); }
+.picture-empty { margin: auto; }
+/* A phone has room for three lists and one label per card. */
+.picture-list:nth-child(n + 4),
+.picture-labels > span:nth-child(n + 2) { display: none; }
+
+@container (min-width: 15rem) {
+  .board-tile:not(.is-renaming) .board-picture { display: flex; }
+}
+
+.board-tile-add { display: flex; padding: var(--space-2); border: 1px dashed var(--control-border); background: none; }
 .board-tile-add .add-slot { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
 .board-tile-add .add-button { flex: 1; border-color: transparent; }
+.board-tile-add .add-form { margin-block: auto; }
 
 @media (min-width: 768px) {
-  #app:has(.board-tiles) { max-width: 75rem; }
-  .board-tile { min-block-size: 7rem; }
-  .board-open { align-items: flex-start; }
-  .board-tile .menu-button { align-self: flex-end; } /* the lower right corner */
+  /* A wide window gets more tiles in a row, not longer ones. */
+  #app:has(.board-tiles) { max-width: none; }
+  .board-tiles { gap: var(--space-4); }
+  .board-tile { grid-template: 10rem 1fr / 1fr auto; min-block-size: 14.75rem; }
+  .board-open { grid-template-rows: subgrid; }
+  .board-text { grid-area: 2 / 1; align-self: start; gap: var(--space-1); padding-block: var(--space-3); }
+  .board-tile .menu-button { grid-area: 2 / 2; align-self: start; margin-block-start: 2px; }
+  .board-tile .rename-form { grid-row: 2; }
+
+  .board-tile .board-picture,
+  .board-tile.is-renaming .board-picture {
+    display: flex;
+    grid-area: 1 / 1 / 2 / -1;
+    inline-size: auto;
+    gap: 6px;
+    padding: var(--space-3);
+    border-start-end-radius: var(--tile-corner);
+    border-end-start-radius: 0;
+    border-block-end: 1px solid var(--border);
+    font-size: 0.875rem;
+  }
+  .picture-list,
+  .picture-list:nth-child(n + 4) { display: flex; max-block-size: none; gap: 5px; padding: 5px; border-radius: 6px; }
+  .picture-card { gap: 5px; padding: 6px; border-radius: 4px; }
+  .picture-labels > span,
+  .picture-labels > span:nth-child(n + 2) { display: block; block-size: 5px; }
+  .picture-line { block-size: 4px; }
 }
 
 /* ---- Card screen --------------------------------------------------------- */
