@@ -82,7 +82,7 @@ The playable board runs in memory: it calls no API and saves nothing. The page l
 - **Done cards** have no menu, can't be dragged, and the Done strip is not a place to drop. Their checkbox restores them, as today.
 - **"Add card" and "Add list"** are buttons that open an input in place, with visible "Add" and "Cancel" buttons. Enter adds and keeps the input open for the next one. Escape and Cancel close it, discard the text and return focus to the button. An input with text in it stays open when it loses focus. An empty one closes without redrawing the board, so the click that closed it still lands.
 - **Drafts survive.** An open input keeps its text and caret when the board redraws. If adding fails, the text stays.
-- **Width:** from 1024 px the board uses the full window, and each list is 16 to 24 rem wide. "Add list" sits in the heading row. Below 768 px one list shows at a time with the existing select, and a new list becomes the one shown.
+- **Width:** from 1024 px the board uses the full window, and each list is 16 to 24 rem wide. "Add list" is the last column, dashed and as wide as a list, so the new list lands where its form was. When the lists do not fit, a second "Add list" in the heading row opens the same form and scrolls to it. The input has a visible "List name" label. Below 768 px "Add list" sits in the heading row instead, and its form opens at full width under the name. There, one list shows at a time with the existing select, and a new list becomes the one shown.
 - **Many lists:** the page never scrolls sideways. The row of lists does, and it can be reached and scrolled with the keyboard.
 
 ### Moving cards
@@ -132,7 +132,7 @@ The numbers count active cards only, since those are the ones on screen. The lan
 | Card deleted | The board heading, as today |
 | List or board renamed | Its menu button |
 | List moved | Its menu button |
-| List deleted | "Add list" |
+| List deleted | "Add list" (the one in the heading row when it shows) |
 | Board deleted | "Add board" |
 | Signed in, or back from Settings | The boards page heading |
 

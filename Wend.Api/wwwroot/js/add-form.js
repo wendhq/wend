@@ -11,14 +11,17 @@ import { afterClick } from "./after-click.js";
 
 // key is unique on the screen, for example "list" or "card-12". action and data go on the form, so the
 // view's own submit handler picks it up. buttonName is the spoken name and must contain buttonText.
-export function renderAddForm({ key, action, data = "", buttonText, buttonName, inputName }) {
+// inputName is only spoken, unless showName puts it above the input as well.
+export function renderAddForm({ key, action, data = "", buttonText, buttonName, inputName, showName = false }) {
+  const name = escapeHtml(inputName);
+  const input = `<input class="input" name="title" data-draft="${key}"${showName ? "" : ` aria-label="${name}"`}
+          maxlength="200" autocomplete="off" required />`;
   return `
     <div class="add-slot" data-add-key="${key}">
       <button type="button" class="btn btn-ghost add-button" data-action="open-add"
         aria-label="${escapeHtml(buttonName)}">${icon("plus", { size: 18 })}${escapeHtml(buttonText)}</button>
       <form class="add-form" data-action="${action}" ${data} hidden>
-        <input class="input" name="title" data-draft="${key}" aria-label="${escapeHtml(inputName)}"
-          maxlength="200" autocomplete="off" required />
+        ${showName ? `<label class="card-field"><span class="card-field-name">${name}</span>${input}</label>` : input}
         <div class="control-row">
           <button type="submit" class="btn btn-primary">Add</button>
           <button type="button" class="btn btn-ghost" data-action="cancel-add">Cancel</button>
@@ -41,11 +44,17 @@ function setOpen({ button, form }, open) {
   button.hidden = open;
 }
 
+// Focus only brings the input into view. The buttons under it should be there too.
+function showForm({ form }) {
+  form.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 export function openAddForm(root, key) {
   const slot = parts(root, key);
   if (!slot) return;
   setOpen(slot, true);
   slot.input.focus();
+  showForm(slot);
 }
 
 export function closeAddForm(root, key) {
@@ -102,6 +111,7 @@ export function bindAddForms(root, onAdd) {
     if (!slot) return;
     if (slot.input.value === typed) slot.input.value = "";
     if (document.activeElement === document.body) focusAddForm(root, key);
+    if (document.activeElement === slot.input) showForm(slot); // what was added has pushed it along
   });
 
   // An empty input closes when it loses focus, after the click that took the focus. See after-click.js.

@@ -9,7 +9,7 @@
 
 .back-link { align-self: flex-start; margin-block-end: var(--space-4); }
 
-/* The name and "Add list" on one row. An open input wraps under the name when there is no room. */
+/* The name, and "Add list" on small screens. Its open form takes the row under the name. */
 .board-top {
   display: flex;
   flex-wrap: wrap;
@@ -25,7 +25,7 @@
   font-size: 1.5rem;
   overflow-wrap: anywhere;
 }
-.board-top .add-form { inline-size: min(100%, 22rem); }
+.board-top .add-slot:has(.add-form:not([hidden])) { flex-basis: 100%; }
 
 /* Small screens show one list at a time, picked here. */
 .list-switcher-row {
@@ -38,6 +38,8 @@
 .list-switcher { flex: 1; min-inline-size: 0; }
 .list-card { display: none; }
 .list-card.is-current { display: flex; }
+.board-view .empty { margin-block-end: var(--space-3); }
+.list-add { display: none; } /* small screens have "Add list" in .board-top */
 
 .list-columns {
   list-style: none;
@@ -89,6 +91,19 @@
   .list-card,
   .list-card.is-current { display: flex; flex: 1 0 16rem; max-inline-size: 24rem; }
   .list-switcher-row { display: none; }
+
+  /* As wide as a list, so a new list lands where its form was. */
+  .list-add {
+    display: block;
+    flex: 1 0 16rem;
+    min-inline-size: 0;
+    max-inline-size: 24rem;
+    padding: var(--space-2);
+    border: 1px dashed var(--control-border);
+    border-radius: var(--radius-lg);
+  }
+  .list-add .add-button { inline-size: 100%; border-color: transparent; }
+  .list-add :is(.add-button, .add-form) { scroll-margin: var(--space-3); } /* its column's edge comes into view too */
 }
 
 /* ---- Checkboxes and radio buttons ---------------------------------------- */
@@ -447,6 +462,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 /* ---- "Add card" and "Add list" (js/add-form.js) --------------------------- */
 
 .add-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.add-form .card-field { gap: var(--space-2); } /* room for the focus ring under the name */
 .list-card .add-button { inline-size: 100%; justify-content: flex-start; padding-inline-start: 0.75rem; border-color: transparent; color: var(--text-muted); }
 .list-card .add-button:hover { color: var(--text); }
 
