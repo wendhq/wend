@@ -77,6 +77,8 @@ public class BoardLockTests
             s => s.Cards.RestoreCardAsync(s.DeletedCardId, s.OwnerId));
         yield return Write("add item", "INSERT INTO \"ChecklistItems\"",
             s => s.Items.AddItemAsync(s.CardId, "New", s.OwnerId));
+        yield return Write("check item", "UPDATE \"ChecklistItems\"",
+            s => s.Items.SetCheckedAsync(s.ItemId, true, s.OwnerId));
         yield return Write("move item", "UPDATE \"ChecklistItems\"",
             s => s.Items.MoveItemAsync(s.ItemId, 1, s.OwnerId));
         yield return Write("delete item", "UPDATE \"ChecklistItems\"",

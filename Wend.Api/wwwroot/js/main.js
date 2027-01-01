@@ -195,6 +195,7 @@ function showCard(cardId, boardId, focusItemId) {
   mount((root, isCurrent) => {
     const model = createCardModel(cardId);
     const view = createCardView(root);
+    let closeDoneToast;
     const loader = screenLoader(model, root, isCurrent, {
       onLoaded: () => {
         if (focusItemId) view.focusItem(focusItemId);
@@ -218,6 +219,23 @@ function showCard(cardId, boardId, focusItemId) {
         offerItemUndo(itemId, text, cardId, boardId);
         announce(`Deleted: ${text}. Undo available.`);
       },
+      onAutoDone: (title) => {
+        if (signedOut()) return;
+        // Still on this card: only the button changes, so typed text stays.
+        const undoHere = async () => {
+          if (!isCurrent()) return false;
+          try {
+            await model.setDone(false);
+            if (isCurrent()) view.focusDoneToggle();
+          } catch (error) {
+            if (!error.reload) throw error;
+            await loader.saveFailed(error); // it was saved, only the reload failed
+          }
+          return true;
+        };
+        closeDoneToast = offerDoneUndo(cardId, title, boardId, undoHere);
+      },
+      onNotDone: () => closeDoneToast?.(),
       onSaveFailed: loader.saveFailed,
     });
     model.subscribe((card) => { if (isCurrent()) setTitle(card.title); });
@@ -249,6 +267,17 @@ function offerItemUndo(itemId, text, cardId, boardId) {
   });
 }
 
+// Undo takes the card out of Done. The items stay checked.
+function offerDoneUndo(cardId, title, boardId, undoHere) {
+  return toast.show({
+    message: `Marked as done: ${title}`,
+    actionLabel: "Undo",
+    onAction: () => undoDone(cardId, title, boardId, undoHere),
+    onDismissFocus: focusScreenHeading,
+    ariaLabel: "Card marked as done",
+  });
+}
+
 // what: "card" or "item". offerAgain shows the Undo toast once more, because pressing Undo closed it.
 function undoFailed(error, what, offerAgain) {
   if (signedOut()) return;
@@ -273,6 +302,21 @@ async function undoDelete(cardId, title, boardId) {
     // Signed out or moved on while it was on its way: a 401 is no news there.
     if (screen !== startedOn && error?.status === 401) return;
     undoFailed(error, "card", () => offerUndo(cardId, title, boardId));
+  }
+}
+
+async function undoDone(cardId, title, boardId, undoHere) {
+  const startedOn = screen;
+  try {
+    const here = await undoHere();
+    if (!here) await api(`/api/cards/${cardId}/complete`, { method: "PUT", body: JSON.stringify({ completed: false }) });
+    if (signedOut()) return;
+    announce(`Marked as not done: ${title}.`);
+    if (!here && screen === startedOn) showBoard(boardId, cardId);
+  } catch (error) {
+    // Signed out or moved on while it was on its way: a 401 is no news there.
+    if (screen !== startedOn && error?.status === 401) return;
+    undoFailed(error, "card", () => offerDoneUndo(cardId, title, boardId, undoHere));
   }
 }
 

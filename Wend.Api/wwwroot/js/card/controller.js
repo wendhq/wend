@@ -1,8 +1,9 @@
 // Wires the task view to the model: save, delete, and the full label picker (attach / detach /
 // create / edit / delete). Announces each result and restores focus after server round-trips.
 // onBack() returns to the board (focusing this card); onDeleted() returns to the board.
+// onAutoDone(title): checking the last item marked the card as done. onNotDone(): it is not done anymore.
 // onSaveFailed(error, message, afterReload) is main.js's screenLoader().saveFailed.
-export function createCardController(model, view, announce, { onBack, onDeleted, onItemDeleted, onSaveFailed } = {}) {
+export function createCardController(model, view, announce, { onBack, onDeleted, onItemDeleted, onAutoDone, onNotDone, onSaveFailed } = {}) {
     let palette = [];
     let current = null;
     const nameOf = (id) => (palette.find((l) => l.id === id) || {}).name || "the label";
@@ -47,6 +48,7 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
             try {
                 await model.setDone(completed);
                 announce(completed ? "Marked done." : "Restored.");
+                if (!completed) onNotDone?.();
                 view.focusDoneToggle();
             } catch (error) {
                 await onSaveFailed(error, "Couldn't update the card. Please try again.", view.focusDoneToggle);
@@ -65,11 +67,17 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
         toggleItem: async (id, checked) => {
             const item = (current.items ?? []).find((i) => i.id === id);
             const text = item ? item.text : "the item";
+            const wasDone = Boolean(current.completedAt);
             try {
                 await model.checkItem(id, checked);
                 const items = current.items ?? [];
                 const doneCount = items.filter((i) => i.checkedAt).length;
-                announce(`${checked ? "Checked" : "Un-checked"}: ${text}, ${doneCount} of ${items.length} done.`);
+                // The server marks the card as done with its last item, and takes it out again.
+                const isDone = Boolean(current.completedAt);
+                const cardNews = isDone === wasDone ? "" : isDone ? " Card marked as done. Undo available." : " Card is not done anymore.";
+                announce(`${checked ? "Checked" : "Un-checked"}: ${text}, ${doneCount} of ${items.length} done.${cardNews}`);
+                if (isDone && !wasDone) onAutoDone?.(current.title);
+                if (!isDone && wasDone) onNotDone?.();
                 if (checked) view.focusDoneStripToggle(); // the row left for the (maybe collapsed) strip
                 else view.focusItem(id);                  // the row is back among the unchecked
             } catch (error) {

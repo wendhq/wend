@@ -66,13 +66,14 @@ export function createToast(region) {
     return toast;
   }
 
-  // The Undo toast. A new one replaces the one before it.
+  // The Undo toast. A new one replaces the one before it. Returns a function that closes this one only.
   function show({ message, actionLabel, onAction, onDismissFocus, ariaLabel = "Deleted card" }) {
     dismiss("action");
     const action = button("toast-action", actionLabel, () => { dismiss("action"); onAction?.(); });
     const toast = build("action", { variant: "info", ariaLabel, message, action, onDismissFocus });
     open.action = toast;
     region.append(toast.el);
+    return () => { if (open.action === toast) dismiss("action"); };
   }
 
   // The failure toast. Goes first in the region, so it sits above a running Undo.
