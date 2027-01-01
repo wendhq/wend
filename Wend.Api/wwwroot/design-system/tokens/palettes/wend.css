@@ -9,6 +9,7 @@
 	--accent-rgb: 16 181 194;
 	--accent-strong-rgb: 52 198 210;
 	--secondary-rgb: 82 224 182;
+	--danger-rgb: 229 72 77;
 
 	/* Brand ground — Wend's own dark surface ramp. */
 	--surface-1: #0d1117;
@@ -37,6 +38,7 @@
 	--accent-rgb: 14 142 153;
 	--accent-strong-rgb: 10 110 120;
 	--secondary-rgb: 43 158 124;
+	--danger-rgb: 198 42 47;
 
 	/* Solid-button ink — the light-mode cyan is too light for white text at
 	   AA contrast, so the button fill deepens (button-only, same hue) while

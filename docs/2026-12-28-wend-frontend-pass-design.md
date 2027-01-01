@@ -17,7 +17,7 @@
 
 | Piece | What it does |
 |---|---|
-| Design system sync | 3.7.1 to 3.15.2 through `sync-design-system.ps1`. Brings `--control-height`, `.control-row` and `.card-grid`. First code commit, nothing else in it. |
+| Design system sync | 3.7.1 to 3.15.2 through `sync-design-system.ps1`. Brings `--control-height`, `.control-row` and `.card-grid`. First code commit, nothing else in it. Later 3.16.0, for quieter text buttons. |
 | `js/menu.js` | One "more actions" menu used by cards, lists and board tiles. |
 | `js/board/arrange.js` | Pure functions that work out where a card lands and what is announced. Used by the board and by the landing page. No DOM, no fetch. |
 | `formatDate` in `js/text.js` | `2027-01-05` becomes `05.01.2027`. It splits the string and never goes through `Date`, so no time zone can shift the day. No date gives an empty string. The date field in the edit form stays the browser's own. |
@@ -37,7 +37,7 @@
 
 **Tab title.** Each screen sets `document.title`, for example "Website relaunch | Wend". Signing out or an expired session resets it at once. Board names do stay in the browser's own history, which I accept because the title helps people find the right tab.
 
-**Controls.** Every button, input and select is at least 44 px high. Controls on one row share one height and one bottom edge.
+**Controls.** Every button, input and select is at least 44 px high to click or tap. Text buttons are drawn 36 px high, and 44 px beside an input and on touch screens. Controls on one row share one height and one bottom edge.
 
 **Loading.** The empty states ("no boards yet", "no lists yet") only show after a load has succeeded. Today they are drawn before the answer arrives, so a failed load tells people they have no boards.
 

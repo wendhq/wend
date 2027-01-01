@@ -17,7 +17,7 @@
 	--line: rgba(255, 255, 255, 0.06);
 
 	/* Control boundary: the edge that identifies an interactive control
-	   (.input/.textarea/.select and the bordered .btn variants). Must clear
+	   (.input/.textarea/.select, .btn-ghost and .icon-btn). Must clear
 	   WCAG 2.2 SC 1.4.11's 3:1 against --page-bg, the field fill --surface-2
 	   (#16), --card-bg and --elevated-bg. --border/--border-strong stay
 	   decorative and never carry a control on their own. */
@@ -57,6 +57,8 @@
 	--success-soft: rgb(var(--success-rgb) / 15%);
 	--warning-soft: rgb(var(--warning-rgb) / 16%);
 	--danger-soft: rgb(var(--danger-rgb) / 16%);
+	/* Small danger text on a surface: --danger alone can be under 4.5:1. */
+	--danger-text: color-mix(in srgb, var(--danger) 40%, var(--text));
 	--info-soft: rgb(var(--info-rgb) / 16%);
 
 	--focus-ring: rgb(var(--accent-strong-rgb) / 38%);
@@ -67,6 +69,15 @@
 	--card-bg: var(--surface-3);
 	--elevated-bg: var(--surface-4);
 	--interactive-bg: var(--surface-4);
+
+	/* Text buttons: a quiet fill, a soft edge and light from above. The edge is under 3:1
+	   on purpose: the label identifies a text button, so SC 1.4.11 doesn't ask it of the
+	   edge. Ghost and icon buttons use --control-border (button.css). */
+	--button-base: var(--surface-3);
+	--button-bg: color-mix(in srgb, var(--control-border) 15%, var(--button-base));
+	--button-bg-hover: color-mix(in srgb, var(--control-border) 30%, var(--button-base));
+	--button-edge: color-mix(in srgb, var(--control-border) 42%, var(--button-base));
+	--button-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), 0 1px 2px rgb(0 0 0 / 35%);
 }
 
 :root[data-theme="light"],
@@ -135,6 +146,7 @@ body.light {
 	--success-soft: rgb(var(--success-rgb) / 12%);
 	--warning-soft: rgb(var(--warning-rgb) / 12%);
 	--danger-soft: rgb(var(--danger-rgb) / 12%);
+	--danger-text: color-mix(in srgb, var(--danger) 40%, var(--text));
 	--info-soft: rgb(var(--info-rgb) / 12%);
 
 	--focus-ring: rgb(var(--accent-rgb) / 28%);
@@ -145,6 +157,12 @@ body.light {
 	--card-bg: var(--surface-2);
 	--elevated-bg: var(--surface-3);
 	--interactive-bg: var(--surface-4);
+
+	--button-base: var(--surface-2);
+	--button-bg: var(--button-base);
+	--button-bg-hover: color-mix(in srgb, var(--control-border) 12%, var(--button-base));
+	--button-edge: color-mix(in srgb, var(--control-border) 46%, var(--button-base));
+	--button-shadow: 0 1px 2px rgb(18 22 27 / 10%);
 }
 
 /*

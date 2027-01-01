@@ -45,7 +45,7 @@ export function createResetView(root) {
           <div class="password-field">
             <input class="input" id="reset-password" name="password" type="password" autocomplete="new-password"
               minlength="12" required aria-describedby="hint-reset-password" />
-            <button type="button" class="btn btn-ghost" data-action="reveal"
+            <button type="button" class="btn" data-action="reveal"
               aria-label="Show password" aria-controls="reset-password">Show</button>
           </div>
           <p class="field-hint" id="hint-reset-password">At least 12 characters. A memorable phrase beats a short tangle of symbols.</p>

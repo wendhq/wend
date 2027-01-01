@@ -27,7 +27,7 @@ export function createCardView(root) {
     const drafts = takeDrafts(root);
     root.innerHTML = `
       <div class="card-view">
-        <button type="button" class="btn btn-ghost back-link" data-action="back">← Board</button>
+        <button type="button" class="btn back-link" data-action="back">← Board</button>
         <div class="card-top">${renderTitle(card)}</div>
         <aside class="card-rail" aria-label="Card details">${renderRail(card)}</aside>
         <div class="card-main">
@@ -64,7 +64,7 @@ export function createCardView(root) {
           ${renderLabels(card, lastPalette, ui)}
           <div class="rail-actions">
             <button type="button" class="btn btn-secondary btn-full" data-action="toggle-done">${card.completedAt ? "Mark as not done" : "Mark as done"}</button>
-            <button type="button" class="btn btn-ghost btn-full" data-action="toggle-edit">${ui.editMode ? "Stop editing" : "Edit card"}</button>
+            <button type="button" class="btn btn-full" data-action="toggle-edit">${ui.editMode ? "Stop editing" : "Edit card"}</button>
             ${canDelete ? `<button type="button" class="btn btn-danger btn-full" data-action="delete">Delete card</button>` : ""}
           </div>`;
   }

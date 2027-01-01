@@ -57,6 +57,7 @@
 	--color-info-soft: var(--info-soft);
 	--color-danger: var(--danger);
 	--color-danger-soft: var(--danger-soft);
+	--color-danger-text: var(--danger-text);
 	--color-brand-secondary: var(--secondary);
 	--color-brand-secondary-soft: var(--secondary-soft);
 

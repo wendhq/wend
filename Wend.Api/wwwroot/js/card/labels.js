@@ -47,7 +47,7 @@ export function renderLabels(card, palette, ui) {
     <section class="labels-section" aria-label="Labels">
       <h2 class="rail-label">Labels</h2>
       <div class="labels-attached">${attachedChips}</div>
-      <button type="button" class="btn btn-ghost btn-full labels-toggle" data-action="toggle-picker"
+      <button type="button" class="btn btn-full labels-toggle" data-action="toggle-picker"
         aria-expanded="${ui.pickerOpen}">Choose labels</button>
       ${ui.pickerOpen ? `<div class="label-picker" role="group" aria-label="Choose labels">${body}</div>` : ""}
     </section>`;
@@ -80,7 +80,7 @@ function labelForm(ui, palette) {
       </fieldset>
       <div class="label-form-actions">
         <button type="submit" class="btn btn-primary">${editing ? "Save label" : "Add label"}</button>
-        <button type="button" class="btn btn-ghost" data-action="cancel-label">Cancel</button>
+        <button type="button" class="btn" data-action="cancel-label">Cancel</button>
       </div>
     </form>`;
 }

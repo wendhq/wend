@@ -41,7 +41,7 @@ export function createBoardView(root) {
 
     root.innerHTML = `
       <div class="board-view">
-        <button type="button" class="btn btn-ghost back-link" data-action="back">← Boards</button>
+        <button type="button" class="btn back-link" data-action="back">← Boards</button>
         <div class="board-top">
           <h1 class="board-heading" tabindex="-1">${escapeHtml(title)}</h1>
           <button type="button" class="btn btn-ghost" data-action="go-add-list" hidden>${icon("plus", { size: 18 })}Add list</button>

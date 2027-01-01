@@ -918,6 +918,15 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 }
 .menu-item:hover { background: var(--surface-5); }
 
+/* ---- Buttons ------------------------------------------------------------- */
+
+/* Text buttons are drawn 36 px high. Beside an input, or right under the inputs of a sign-in form,
+   they are as tall as the input. */
+.password-field,
+.item-form,
+.rename-form,
+.auth-form { --button-height: var(--control-height); }
+
 /* ---- Screen headings ----------------------------------------------------- */
 
 /* Each screen's heading is an h1, which the design system makes 40 to 60 px. These are app screens. */

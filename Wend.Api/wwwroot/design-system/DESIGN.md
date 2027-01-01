@@ -33,6 +33,7 @@ colors:
   success-soft: "#7d9e8a26"
   warning-soft: "#a79a7429"
   danger-soft: "#a1837f29"
+  danger-text: "#d3c4bd"
   info-soft: "#7f92a329"
   focus-ring: "#eaba6261"
   selection: "#dea64838"
@@ -41,6 +42,10 @@ colors:
   card-bg: "#14110d"
   elevated-bg: "#1d1811"
   interactive-bg: "#1d1811"
+  button-base: "#14110d"
+  button-bg: "#221d16"
+  button-bg-hover: "#302a20"
+  button-edge: "#3b3327"
   surface-0: "#000000"
 typography:
   display:
@@ -91,6 +96,7 @@ spacing:
   content-width: "72rem"
   reading-width: "42rem"
   control-height: "2.75rem"
+  button-height: "2.25rem"
 motion:
   ease-standard: "cubic-bezier(0.2, 0.8, 0.2, 1)"
   ease-emphasis: "cubic-bezier(0.16, 1, 0.3, 1)"
@@ -155,7 +161,7 @@ Accent:
 - Use the accent for the primary action, the active nav state, focus and selection, and progress emphasis.
 - Don't use it for large page backgrounds, decorative gradients or random card fills.
 
-Edges: `--control-border` is the edge of an interactive control (inputs, selects, bordered buttons) and clears 3:1 on the page, on cards, on `--elevated-bg` and on the field fill `--surface-2`. `--border`, `--border-strong`, `--border-soft` and `--line` are decorative and never carry a control on their own.
+Edges: `--control-border` is the edge of an interactive control (inputs, selects, ghost and icon buttons) and clears 3:1 on the page, on cards, on `--elevated-bg` and on the field fill `--surface-2`. A filled text button has the soft `--button-edge` and `--button-shadow` instead, because its label identifies it. `--border`, `--border-strong`, `--border-soft` and `--line` are decorative and never carry a control on their own.
 
 Palettes: set `data-palette` on `<html>`. Each row is the resolved value in that palette and theme:
 
@@ -239,7 +245,7 @@ Skins combine with any palette.
 
 ## Layout
 
-Space with the scale, never raw lengths. Every control is at least `--control-height` tall, and it grows with zoomed text.
+Space with the scale, never raw lengths. Every control is at least `--control-height` tall to hit, and it grows with zoomed text. With a mouse, a text button is drawn at `--button-height`.
 
 | Token | Value |
 |---|---|
@@ -257,6 +263,7 @@ Space with the scale, never raw lengths. Every control is at least `--control-he
 | `--content-width` | `72rem` |
 | `--reading-width` | `42rem` |
 | `--control-height` | `2.75rem` |
+| `--button-height` | `2.25rem` |
 
 Reach for a layout primitive before hand-rolling a row. `.stack`, `.cluster`, `.switcher`, `.card-grid`, `.row-list`, `.control-row`, `.split`, `.sidebar-layout`, `.center` and `.container` live in `primitives/`. They read `--grid-gap`, `--card-min`, `--card-slots` and `--switcher-threshold`. `.container` caps content at `--content-width`, `.container-reading` at `--reading-width`, and `.section` spaces sections with `--section-space`.
 
@@ -318,11 +325,11 @@ Every component has the same five-line block, so a review can check it line by l
 Token hygiene (no raw colors, logical properties, `:focus-visible` rings) is checked in workbench by `node tools/check-tokens.mjs`.
 
 ### Buttons
-- **Do:** primary for the one main action on a view; secondary for an alternative; ghost for low-priority actions; danger for destructive ones. A label starts with a verb.
+- **Do:** primary for the one main action on a view; plain `.btn` for the rest; secondary for an alternative that needs a hint of color; ghost for low-priority actions; danger for destructive ones. A label starts with a verb. A text button beside a field or an icon button goes in a `.control-row`, which makes them all 44 px. Stacked text buttons keep `--space-2` between them.
 - **Don't:** use a button to go to another page (that's a link), or put two primaries side by side.
-- **WCAG:** 1.4.3, 1.4.11, 2.4.7 Focus Visible, 2.5.8 Target Size (house bar 44 px via `--control-height`), 4.1.2 Name, Role, Value.
+- **WCAG:** 1.4.3, 1.4.11, 2.4.7 Focus Visible, 2.5.8 Target Size (house bar 44 px to hit via `--control-height`; a text button is drawn 36 px tall with a mouse, `--button-height`), 4.1.2 Name, Role, Value.
 - **States:** rest, hover, active, `:focus-visible`, pressed (`aria-pressed`), disabled, forced colors.
-- **Ratio:** label 4.5:1 on its fill in every state; a ghost or secondary edge 3:1 against the page.
+- **Ratio:** label 4.5:1 on its fill in every state; a ghost or icon button's edge 3:1 against the page. The edge of a filled text button is soft, because its label identifies it; `prefers-contrast: more` brings the 3:1 edge back.
 
 ### Icons
 - **Do:** `icon(name)` from `components/icons.js`. 20 px inside controls; 48 px for empty states, and let the stroke ramp thin it. The control carries the name (visible label, or `aria-label` on `.icon-btn`): the icon is decorative.

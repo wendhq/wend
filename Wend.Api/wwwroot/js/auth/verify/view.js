@@ -33,9 +33,6 @@ export function createVerifyView(root) {
   // The register link is not decoration. An account left unconfirmed for a week is deleted, so the
   // person most likely to be holding a stale link is the one whose account no longer exists, and
   // for them the resend form silently does nothing, forever. They need the other door.
-  //
-  // .btn carries the design system's min-height: 2.75rem, which is what keeps this control at the
-  // 44x44 minimum target size. A bare <button> here measures 28px high.
   const RESEND_FORM = `
     <form class="auth-form" data-action="resend">
       <label for="verify-email">Email</label>

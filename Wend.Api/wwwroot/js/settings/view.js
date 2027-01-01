@@ -6,12 +6,11 @@ export function createSettingsView(root) {
   function render(prefs) {
     root.innerHTML = `
       <div class="settings-view">
-        <button type="button" class="btn btn-ghost back-link" data-action="back">← Boards</button>
+        <button type="button" class="btn back-link" data-action="back">← Boards</button>
         <h1 class="settings-heading" tabindex="-1">Settings</h1>
-        <!-- A button, not a link: the Account screen has no URL, exactly as this screen has none.
-             .btn carries the 44px floor a bare <button> does not. -->
+        <!-- A button, not a link: the Account screen has no URL, exactly as this screen has none. -->
         <p class="setting-row">
-          <button type="button" class="btn btn-ghost" data-action="account">Account</button>
+          <button type="button" class="btn" data-action="account">Account</button>
         </p>
 
         <!-- A native <select> rather than a pair of radios or a fancy switch: two options today,

@@ -24,7 +24,7 @@ export function renderAddForm({ key, action, data = "", buttonText, buttonName, 
         ${showName ? `<label class="card-field"><span class="card-field-name">${name}</span>${input}</label>` : input}
         <div class="control-row">
           <button type="submit" class="btn btn-primary">Add</button>
-          <button type="button" class="btn btn-ghost" data-action="cancel-add">Cancel</button>
+          <button type="button" class="btn" data-action="cancel-add">Cancel</button>
         </div>
       </form>
     </div>`;

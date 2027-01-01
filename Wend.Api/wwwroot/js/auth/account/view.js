@@ -12,7 +12,7 @@ export function createAccountView(root) {
   function render(state) {
     root.innerHTML = `
       <div class="account-view">
-        <button class="back-link btn btn-ghost" data-action="back">← Settings</button>
+        <button class="back-link btn" data-action="back">← Settings</button>
         <h1 class="account-heading" tabindex="-1">Account</h1>
         ${state.email ? `
         <p class="account-address address-wrap">Signed in as <strong>${escapeHtml(state.email)}</strong></p>` : ""}
@@ -70,7 +70,6 @@ export function createAccountView(root) {
           aria-describedby="hint-account-new-password account-password-errors" />
         <p class="field-hint" id="hint-account-new-password">At least 12 characters. A memorable phrase beats a short tangle of symbols.</p>
 
-        <!-- .btn carries the design system's min-height: 2.75rem. A bare <button> is 28px. -->
         <button type="submit" class="btn btn-primary" data-role="change-password">Change password</button>
       </form>`;
   }

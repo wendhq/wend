@@ -39,7 +39,7 @@ export function createLoginView(root) {
           <div class="password-field">
             <input class="input" id="login-password" name="password" type="password" autocomplete="current-password"
               required />
-            <button type="button" class="btn btn-ghost" data-action="reveal"
+            <button type="button" class="btn" data-action="reveal"
               aria-label="Show password" aria-controls="login-password">Show</button>
           </div>
 
@@ -51,8 +51,6 @@ export function createLoginView(root) {
             Keep me signed in
           </label>
 
-          <!-- .btn carries the design system's min-height: 2.75rem, which is what keeps this
-               control at the 44x44 minimum target size. A bare <button> here measures 28px high. -->
           <button type="submit" class="btn btn-primary" data-role="submit">Sign in</button>
         </form>
         ${(state.failures ?? 0) >= 3 ? HELP : ""}
