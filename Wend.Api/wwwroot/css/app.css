@@ -118,8 +118,9 @@ html { scroll-padding-block: var(--space-4); }
 .list-title {
   min-inline-size: 0;
   padding-block: var(--space-2);
-  font-size: 0.9375rem;
-  font-weight: 600;
+  color: var(--text); /* the design system mutes an h2 */
+  font-size: var(--text-lg);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 .list-count { margin-inline-end: auto; color: var(--text-faint); font-size: var(--text-sm); }
