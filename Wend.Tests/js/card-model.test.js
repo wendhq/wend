@@ -21,7 +21,7 @@ const settle = () => new Promise((done) => setTimeout(done, 5));
 
 async function loaded(t) {
   const server = fakeServer(t, { id: 1, boardId: 2, title: "Trip", description: "Old", dueDate: null });
-  const model = createCardModel(1);
+  const model = createCardModel(1, 2);
   await model.load();
   return { server, model };
 }

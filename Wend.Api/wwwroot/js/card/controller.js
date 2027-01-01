@@ -33,8 +33,7 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 view.focusSaveNotes();
                 return true;
             } catch (error) {
-                await onSaveFailed(error, "Couldn't save the card. Please try again.");
-                return Boolean(error?.reload); // saved, only the reload failed
+                return onSaveFailed(error, "Couldn't save the card. Please try again.");
             }
         },
         delete: async () => {
@@ -62,8 +61,7 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 view.focusAddInput(); // consecutive adds flow without re-tabbing
                 return true;
             } catch (error) {
-                await onSaveFailed(error, "Couldn't add the item. Please try again.");
-                return Boolean(error?.reload); // saved, only the reload failed
+                return onSaveFailed(error, "Couldn't add the item. Please try again.");
             }
         },
         toggleItem: async (id, checked) => {
@@ -148,11 +146,9 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 return true;
             } catch (error) {
                 if (error.labelCreated) {
-                    await onSaveFailed(error, "The label was created, but not added to the card. Choose it in the list.", () => { view.openPicker(); });
-                } else {
-                    await onSaveFailed(error, "Couldn't create the label. Please try again.");
+                    return onSaveFailed(error, "The label was created, but not added to the card. Choose it in the list.", () => { view.openPicker(); });
                 }
-                return Boolean(error?.reload); // saved, only the reload failed
+                return onSaveFailed(error, "Couldn't create the label. Please try again.");
             }
         },
         editLabel: async (id, name, colour) => {
@@ -162,11 +158,9 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 return true;
             } catch (error) {
                 if (error?.status === 404) {
-                    await onSaveFailed(error, "Couldn't update the label. It no longer exists.", view.openPicker);
-                } else {
-                    await onSaveFailed(error, "Couldn't update the label. Please try again.");
+                    return onSaveFailed(error, "Couldn't update the label. It no longer exists.", view.openPicker);
                 }
-                return Boolean(error?.reload); // saved, only the reload failed
+                return onSaveFailed(error, "Couldn't update the label. Please try again.");
             }
         },
         deleteLabel: async (id, name) => {

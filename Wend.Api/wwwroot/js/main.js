@@ -125,6 +125,7 @@ function followSaves(model, isCurrent, changed, onShown) {
 
 // A signed-out form. The board stands beside it, outside the root, so redrawing the form leaves it alone.
 function mountAuth(build) {
+  hideAppChrome();
   mount(build);
   app.append(createAuthBoard());
 }
@@ -138,14 +139,19 @@ function mountAuth(build) {
 // afterReload() puts focus back. It may return a better message. Without it nothing is redrawn, so
 // typed text stays.
 function screenLoader(model, root, isCurrent, { onLoaded, onMissing, onSignedOut } = {}) {
-  async function load(isRetry = false) {
+  // Answers true when the data is on this screen.
+  async function loaded() {
     try {
       await model.load();
     } catch (error) {
       loadFailed(error);
-      return;
+      return false;
     }
-    if (!isCurrent()) return;
+    return isCurrent();
+  }
+
+  async function load(isRetry = false) {
+    if (!(await loaded())) return;
     onLoaded?.(isRetry);
     // The "Try again" button is gone by now. Don't leave focus on <body>.
     if (isRetry && document.activeElement === document.body) focusScreenHeading();
@@ -154,13 +160,7 @@ function screenLoader(model, root, isCurrent, { onLoaded, onMissing, onSignedOut
   // Something on this screen changed in the background.
   async function refresh(placeFocus) {
     const hadFocus = root.contains(document.activeElement);
-    try {
-      await model.load();
-    } catch (error) {
-      loadFailed(error);
-      return;
-    }
-    if (!isCurrent()) return;
+    if (!(await loaded())) return;
     placeFocus?.();
     if (hadFocus && document.activeElement === document.body) focusScreenHeading(); // the redraw took it
   }
@@ -173,7 +173,13 @@ function screenLoader(model, root, isCurrent, { onLoaded, onMissing, onSignedOut
     renderLoadError(root, () => load(true));
   }
 
+  // Answers true when the write itself was saved and only the reload failed.
   async function saveFailed(error, message, afterReload) {
+    await showSaveFailure(error, message, afterReload);
+    return Boolean(error?.reload);
+  }
+
+  async function showSaveFailure(error, message, afterReload) {
     if (!isCurrent()) {
       // The user moved on. The screen they are on finds out about a 401 by itself.
       // A failed reload is no news there either: the save itself went through.
@@ -248,7 +254,7 @@ function showBoard(boardId, focusCardId) {
 
 function showCard(cardId, boardId, focusItemId) {
   mount((root, isCurrent) => {
-    const model = createCardModel(cardId);
+    const model = createCardModel(cardId, boardId);
     const view = createCardView(root);
     editor = view;
     const loader = screenLoader(model, root, isCurrent, {
@@ -275,13 +281,7 @@ function showCard(cardId, boardId, focusItemId) {
         // Still on this card: only the checklist changes, so edit mode and typed text stay.
         const showHere = async () => {
           if (!isCurrent()) return false;
-          try {
-            await model.load();
-            if (isCurrent()) view.focusItem(itemId);
-          } catch (error) {
-            error.reload = true; // the item is back, only the reload failed
-            await loader.saveFailed(error);
-          }
+          await loader.refresh(() => view.focusItem(itemId));
           return true;
         };
         offerItemUndo(itemId, text, cardId, boardId, showHere);
@@ -357,8 +357,9 @@ function offerDoneUndo(cardId, title, boardId, undoHere) {
 }
 
 // what: "card" or "item". offerAgain shows the Undo toast once more, because pressing Undo closed it.
-function undoFailed(error, what, offerAgain) {
-  if (signedOut()) return;
+function undoFailed(error, what, startedOn, offerAgain) {
+  // Signed out or moved on while it was on its way: a 401 is no news there.
+  if (signedOut() || (screen !== startedOn && error?.status === 401)) return;
   const gone = error?.status === 404;
   if (!gone && error?.status !== 401) {
     offerAgain();
@@ -383,9 +384,7 @@ async function undoDelete(cardId, title, boardId) {
     announce(`Restored: ${title}.`);
     showCardOnBoard(startedOn, boardId, cardId);
   } catch (error) {
-    // Signed out or moved on while it was on its way: a 401 is no news there.
-    if (screen !== startedOn && error?.status === 401) return;
-    undoFailed(error, "card", () => offerUndo(cardId, title, boardId));
+    undoFailed(error, "card", startedOn, () => offerUndo(cardId, title, boardId));
   }
 }
 
@@ -398,9 +397,7 @@ async function undoDone(cardId, title, boardId, undoHere) {
     announce(`Marked as not done: ${title}.`);
     if (!here) showCardOnBoard(startedOn, boardId, cardId);
   } catch (error) {
-    // Signed out or moved on while it was on its way: a 401 is no news there.
-    if (screen !== startedOn && error?.status === 401) return;
-    undoFailed(error, "card", () => offerDoneUndo(cardId, title, boardId, undoHere));
+    undoFailed(error, "card", startedOn, () => offerDoneUndo(cardId, title, boardId, undoHere));
   }
 }
 
@@ -415,9 +412,7 @@ async function undoItemDelete(itemId, text, cardId, boardId, showHere) {
     announce(`Restored: ${text}.`);
     if (!(await showHere())) showAfterUndo(startedOn, { boardId, cardId }, () => showCard(cardId, boardId, itemId));
   } catch (error) {
-    // Signed out or moved on while it was on its way: a 401 is no news there.
-    if (screen !== startedOn && error?.status === 401) return;
-    undoFailed(error, "item", () => offerItemUndo(itemId, text, cardId, boardId, showHere));
+    undoFailed(error, "item", startedOn, () => offerItemUndo(itemId, text, cardId, boardId, showHere));
   }
 }
 
@@ -461,7 +456,7 @@ document.querySelector(".app-logo").addEventListener("click", (e) => {
 // index.html's header belongs to the signed-in app. Left visible on an auth screen, Settings is a
 // trap: it mounts the boards settings over the auth screen, and its Back goes to the board
 // overview, which 401s. Both controls also sit between the skip link and the form the user came
-// for. They start hidden in index.html; the gate reveals them and every auth screen re-hides them.
+// for. They start hidden in index.html; the gate reveals them and mountAuth() hides them again.
 const APP_CHROME = ["settings-link", "logout-link"];
 
 // The header has "Sign out" only while someone is signed in.
@@ -492,7 +487,6 @@ async function signOut() {
 document.getElementById("logout-link").addEventListener("click", signOut);
 
 function showLogin(reason) {
-  hideAppChrome();
   toast.dismissAll(); // a card title in an Undo toast must not stay behind on a shared computer
   mountAuth((root) => {
     setTitle("Sign in");
@@ -514,7 +508,6 @@ function showLogin(reason) {
 }
 
 function showReset() {
-  hideAppChrome();
   const params = new URLSearchParams(location.search);
   const userId = params.get("userId") ?? "";
   const code = params.get("code") ?? "";
@@ -538,7 +531,6 @@ function showReset() {
 }
 
 function showForgot() {
-  hideAppChrome();
   mountAuth((root) => {
     setTitle("Reset your password");
     const model = createForgotModel();
@@ -548,7 +540,6 @@ function showForgot() {
 }
 
 function showRegister() {
-  hideAppChrome();
   mountAuth((root) => {
     setTitle("Create your account");
     const model = createRegisterModel();
@@ -558,7 +549,6 @@ function showRegister() {
 }
 
 function showVerify() {
-  hideAppChrome();
   const params = new URLSearchParams(location.search);
   const userId = params.get("userId") ?? "";
   const code = params.get("code") ?? "";
@@ -577,7 +567,6 @@ function showVerify() {
 }
 
 function showConfirmEmailChange() {
-  hideAppChrome();
   const params = new URLSearchParams(location.search);
   const userId = params.get("userId") ?? "";
   const newEmail = params.get("newEmail") ?? "";

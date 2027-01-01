@@ -1,11 +1,10 @@
-import { api, reloadAfterWrite } from "../api.js";
+import { api, latestLoad, reloadAfterWrite } from "../api.js";
 import { capitaliseFirst } from "../text.js";
 
 // State + data for a single board's lists. Re-fetches the board detail after each change
 // so positions always come straight from the server. No DOM. Subscribers notified on change.
 export function createBoardModel(boardId) {
     let board = null; // null until the first load, so an empty board is never shown by mistake
-    let newest = null; // the load that counts, when several are on their way
     const subscribers = [];
     const notify = () => subscribers.forEach((fn) => fn(board));
 
@@ -14,21 +13,10 @@ export function createBoardModel(boardId) {
             subscribers.push(fn);
             if (board) fn(board);
         },
-        load() {
-            const mine = (async () => {
-                try {
-                    const next = await api(`/api/boards/${boardId}`);
-                    if (newest !== mine) return newest;
-                    board = next;
-                } catch (error) {
-                    if (newest !== mine) return newest;
-                    throw error;
-                }
-                notify();
-            })();
-            newest = mine;
-            return mine;
-        },
+        load: latestLoad(() => api(`/api/boards/${boardId}`), (next) => {
+            board = next;
+            notify();
+        }),
         async create(title) {
             const list = await api(`/api/boards/${boardId}/lists`, { method: "POST", body: JSON.stringify({ title: capitaliseFirst(title) }) });
             await reloadAfterWrite(() => this.load());

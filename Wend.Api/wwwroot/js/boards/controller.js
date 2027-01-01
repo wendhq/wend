@@ -12,8 +12,7 @@ export function createBoardsController(model, view, announce, { onOpen, onSaveFa
         return true;
       } catch (error) {
         // No reload: it could take the typed text with it.
-        await onSaveFailed(error, "Couldn't add the board. Please try again.");
-        return Boolean(error?.reload); // saved, only the reload failed
+        return onSaveFailed(error, "Couldn't add the board. Please try again.");
       }
     },
     rename: async (id, text) => {

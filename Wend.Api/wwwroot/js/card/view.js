@@ -1,7 +1,7 @@
 import { escapeHtml } from "../escape.js";
 import { formatDate } from "../text.js";
 import { getPrefs } from "../prefs.js";
-import { takeDrafts, putDrafts, settleDraft, unsavedDrafts } from "../add-form.js";
+import { isTyping, takeDrafts, putDrafts, settleDraft, unsavedDrafts } from "../add-form.js";
 import { renderLabels } from "./labels.js";
 import { renderChecklist } from "./checklist.js";
 
@@ -95,10 +95,9 @@ export function createCardView(root) {
 
   // ---- Focus ----
 
-  // A save that lands while the user types in another input must not take the caret away.
   // What had focus can be gone after a reload. Then the heading gets it, and not <body>.
   function focusOn(selector) {
-    if (document.activeElement?.closest("[data-draft]")) return;
+    if (isTyping()) return;
     const target = root.querySelector(selector);
     if (target) target.focus();
     else if (document.activeElement === document.body) root.querySelector(".card-heading")?.focus();
@@ -289,9 +288,9 @@ export function createCardView(root) {
 
   return {
     render, bindActions, toggleEditMode,
-    focusHeading, focusTitleTrigger, focusDoneToggle, focusEditToggle, focusSaveNotes,
-    hasUnsavedChanges, confirmDiscard, openPicker, keepRename, focusRename,
-    focusPickerTrigger, focusPicker, focusToggle,
+    focusHeading, focusTitleTrigger, focusDoneToggle, focusSaveNotes,
+    confirmDiscard, openPicker, keepRename, focusRename,
+    focusPicker, focusToggle,
     focusAddInput, focusDoneStripToggle, focusRenameTrigger, focusItem, focusItemAction,
   };
 }

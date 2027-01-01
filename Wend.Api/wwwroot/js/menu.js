@@ -29,7 +29,7 @@ export function isMenuOpen() {
   return document.querySelector(".menu:popover-open") !== null;
 }
 
-export function closeMenu(root) {
+function closeMenu(root) {
   root.querySelector(".menu:popover-open")?.hidePopover();
 }
 

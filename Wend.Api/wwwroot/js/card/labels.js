@@ -45,7 +45,7 @@ export function renderLabels(card, palette, ui) {
   }
 
   return `
-    <section class="labels-section" aria-label="Labels">
+    <section aria-label="Labels">
       <h2 class="rail-label">Labels</h2>
       <div class="labels-attached">${attachedChips}</div>
       <button type="button" class="btn btn-full labels-toggle" data-action="toggle-picker"

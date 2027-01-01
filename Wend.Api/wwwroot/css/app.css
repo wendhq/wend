@@ -124,8 +124,7 @@ html { scroll-padding-block: var(--space-4); }
   overflow-wrap: anywhere;
 }
 .list-count { margin-inline-end: auto; color: var(--text-faint); font-size: var(--text-sm); }
-.list-head .rename-form { align-items: stretch; padding-block: var(--space-1); }
-.list-head .rename-form .input { min-inline-size: 0; }
+.list-head .rename-form { padding-block: var(--space-1); }
 
 @media (min-width: 768px) {
   /* As many lists in a row as fit, and the rest on rows below. The gap between rows is bigger, so a row
@@ -136,8 +135,7 @@ html { scroll-padding-block: var(--space-4); }
     align-items: start;
     gap: 2.5rem var(--space-4);
   }
-  .list-card,
-  .list-card.is-current { display: flex; }
+  .list-card { display: flex; }
   .list-switcher-row { display: none; }
 
   /* As wide as a list, so a new list lands where its form was. */
@@ -257,8 +255,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   font-size: 0.8125rem;
 }
 .card-due,
-.card-facts .card-checklist { display: inline-flex; align-items: center; gap: var(--space-1); }
-.card-facts .card-checklist { font-size: inherit; opacity: 1; }
+.card-checklist { display: inline-flex; align-items: center; gap: var(--space-1); }
 .card-facts .card-progress { flex: 1 1 2rem; block-size: 3px; }
 
 /* A 44 px target around a 24 px box. */
@@ -394,8 +391,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   .board-tile .menu-button { grid-area: 2 / 2; align-self: start; margin-block-start: 2px; }
   .board-tile .rename-form { grid-row: 2; }
 
-  .board-tile .board-picture,
-  .board-tile.is-renaming .board-picture {
+  .board-tile .board-picture {
     display: flex;
     grid-area: 1 / 1 / 2 / -1;
     inline-size: auto;
@@ -464,7 +460,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 .card-field { display: flex; flex-direction: column; gap: var(--space-2); inline-size: 100%; }
 .card-field-name { font-size: var(--text-sm); font-weight: 600; }
 .card-detail [type="date"] { max-inline-size: 12rem; }
-.card-detail .textarea { min-block-size: 8rem; field-sizing: content; /* grows with the notes */ resize: vertical; }
+.card-detail .textarea { field-sizing: content; } /* grows with the notes */
 
 /* Icon buttons have no border until hover, like the menu dots on the board. The last one in a row
    moves its padding out, so its icon ends at the edge of the content. */
@@ -473,26 +469,25 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 
 /* A long name wraps beside its buttons. They only go under it with very large text. */
 .label-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); }
-.label-toggle { flex: 1 1 6rem; min-inline-size: 0; max-inline-size: 100%; }
+.label-toggle { flex: 1 1 6rem; min-inline-size: 0; max-inline-size: 100%; min-block-size: var(--control-height); display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; }
 .label-row-actions { display: flex; margin-inline: auto -0.75rem; }
 .label-create-open { justify-content: flex-start; text-align: start; padding-inline: 0; gap: 0.75rem; border-color: transparent; color: var(--text-muted); }
 .label-create-open:hover { color: var(--text); }
 .card-rail .label-chip { border-radius: 0.75rem; white-space: normal; overflow-wrap: anywhere; } /* the full name, also a long one */
 .label-form-actions .btn { padding-inline: var(--space-3); }
 .label-form .card-field { margin-block-end: var(--space-2); }
-.swatch { min-block-size: var(--control-height); justify-content: center; }
 
 .checklist-section { display: flex; flex-direction: column; gap: 0.875rem; }
 .checklist-section .done-strip { margin-block-start: var(--space-2); padding-block-start: 1.25rem; }
 .checklist-section .card-section-heading { margin-block-end: 0; }
 .checklist-count { color: var(--text-muted); font-weight: 400; }
-.checklist-row, .done-item-row { flex-wrap: wrap; }
+.checklist-row, .done-item-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-block-size: var(--control-height); }
 .done-item-row .icon-btn { margin-inline: auto -0.75rem; }
 .checklist-row .rename-trigger { flex: 1 1 7rem; inline-size: auto; }
 .checklist-check { flex: none; display: grid; place-items: center start; inline-size: 2rem; min-block-size: var(--control-height); cursor: pointer; }
 /* On a phone the buttons go under the input instead of squeezing it. */
 .checklist-row .rename-form { flex-basis: 12rem; }
-.item-actions { margin-inline: auto -0.75rem; }
+.item-actions { display: flex; flex-wrap: wrap; margin-inline: auto -0.75rem; }
 .item-form { display: flex; gap: var(--space-2); margin-block-start: var(--space-2); }
 .item-form .input { flex: 1; min-inline-size: 0; }
 
@@ -649,12 +644,11 @@ label.setting-row + .setting-hint { padding-inline-start: calc(1.5rem + var(--sp
 
 .label-picker { margin-top: var(--space-2); }
 .label-list { list-style: none; margin: 0; padding: 0; }
-.label-toggle { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; min-height: 44px; }
 
 /* Create / edit form (name + color swatches). */
 .swatches { display: flex; flex-wrap: wrap; gap: 0.5rem; border: 0; padding: 0; margin: 0 0 0.6rem; }
 .swatches legend { font-size: var(--text-sm); font-weight: 600; padding: 0; }
-.swatch { display: inline-flex; flex-direction: column; align-items: center; gap: 0.2rem; cursor: pointer; min-width: 44px; }
+.swatch { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; min-inline-size: 44px; min-block-size: var(--control-height); cursor: pointer; }
 .swatch-dot { width: 1.4rem; height: 1.4rem; border-radius: 50%; display: inline-block; background: var(--chip); forced-color-adjust: none; }
 .swatch-name { font-size: 0.75rem; color: var(--text-muted); }
 .label-form-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -682,11 +676,7 @@ label.setting-row + .setting-hint { padding-inline-start: calc(1.5rem + var(--sp
 .toast-dismiss { min-block-size: var(--control-height); }
 .toast-dismiss { min-inline-size: var(--control-height); }
 
-/* Checklist progress on a card chip: a quiet count pill + a thin decorative bar. */
-.card-checklist {
-  font-size: 0.8rem;
-  opacity: 0.85;
-}
+/* Checklist progress: a thin decorative bar. */
 .card-progress {
   display: block;
   height: 4px;
@@ -715,13 +705,6 @@ label.setting-row + .setting-hint { padding-inline-start: calc(1.5rem + var(--sp
   flex-direction: column;
   gap: 0.25rem;
 }
-.checklist-row, .done-item-row {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  min-height: 44px; /* touch target */
-}
-.item-actions { display: flex; flex-wrap: wrap; }
 /* Done strip: dimmed, struck-through rows behind a disclosure. */
 .done-strip {
   border-top: 1px solid;
@@ -860,7 +843,7 @@ label.setting-row + .setting-hint { padding-inline-start: calc(1.5rem + var(--sp
     background: color-mix(in srgb, var(--chip) 16%, var(--surface-1));
   }
   .auth-board-lists { display: flex; align-items: flex-start; gap: 0.875rem; }
-  .auth-board .list-card { display: flex; flex: 1 0 16rem; max-inline-size: none; }
+  .auth-board .list-card { display: flex; flex: 1 0 16rem; }
   .auth-board .card-chip { padding-inline-end: 0.75rem; } /* no menu dots here */
 }
 @media (min-width: 90em) {

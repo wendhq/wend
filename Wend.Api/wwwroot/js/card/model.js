@@ -1,11 +1,10 @@
-import { api, reloadAfterWrite } from "../api.js";
+import { api, latestLoad, reloadAfterWrite } from "../api.js";
 import { capitaliseFirst } from "../text.js";
 
 // State for one card plus its board's label palette. Re-fetches after every change so the view
 // always shows server truth. No DOM. Subscribers get (card, palette).
-export function createCardModel(cardId) {
+export function createCardModel(cardId, boardId) {
   let card = null; // null until the first load, so an empty card is never shown
-  let newest = null; // the load that counts, when several are on their way
   let palette = [];
   let lastSave = Promise.resolve(); // the newest save() of the card's own fields
   const subscribers = [];
@@ -16,23 +15,14 @@ export function createCardModel(cardId) {
       subscribers.push(fn);
       if (card) fn(card, palette);
     },
-    load() {
-      const mine = (async () => {
-        try {
-          const nextCard = await api(`/api/cards/${cardId}`);
-          const nextPalette = await api(`/api/boards/${nextCard.boardId}/labels`);
-          if (newest !== mine) return newest;
-          card = nextCard;
-          palette = nextPalette;
-        } catch (error) {
-          if (newest !== mine) return newest;
-          throw error;
-        }
+    load: latestLoad(
+      () => Promise.all([api(`/api/cards/${cardId}`), api(`/api/boards/${boardId}/labels`)]),
+      ([nextCard, nextPalette]) => {
+        card = nextCard;
+        palette = nextPalette;
         notify();
-      })();
-      newest = mine;
-      return mine;
-    },
+      },
+    ),
     // changes holds any of title, description and dueDate. The API takes all three at once, so one save
     // waits for the one before it and starts from what that one saved. Otherwise it would put old values
     // back. description keeps its first letter as typed: notes are prose, and prose is the writer's business.
@@ -84,7 +74,7 @@ export function createCardModel(cardId) {
       await reloadAfterWrite(() => this.load());
     },
     async createLabel(name, colour) {
-      const label = await api(`/api/boards/${card.boardId}/labels`, { method: "POST", body: JSON.stringify({ name: capitaliseFirst(name), colour }) });
+      const label = await api(`/api/boards/${boardId}/labels`, { method: "POST", body: JSON.stringify({ name: capitaliseFirst(name), colour }) });
       try {
         await api(`/api/cards/${cardId}/labels`, { method: "POST", body: JSON.stringify({ labelId: label.id }) }); // auto-attach
       } catch (error) {

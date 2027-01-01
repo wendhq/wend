@@ -3,7 +3,7 @@ import { formatDate } from "../text.js";
 import { getPrefs, getSelectedListId } from "../prefs.js";
 import { icon } from "/design-system/components/icons.js";
 import { renderMenu, bindMenus, isMenuOpen } from "../menu.js";
-import { renderAddForm, bindAddForms, focusAddForm, takeDrafts, putDrafts } from "../add-form.js";
+import { renderAddForm, bindAddForms, focusAddForm, isTyping, takeDrafts, putDrafts } from "../add-form.js";
 import { activeCards, placeOf } from "./arrange.js";
 import { createMoveMode } from "./move-mode.js";
 import { bindDrag } from "./drag.js";
@@ -197,58 +197,45 @@ export function createBoardView(root) {
 
   // ---- Focus ----
 
-  // Every helper goes through here. Answers false when there is nothing to focus. A save that lands
-  // while the user types in another input must not take the caret away, and not cancel a move by taking
-  // focus from the card that is being moved.
+  // Every helper goes through here. Answers false when there is nothing to focus. A save that lands must
+  // not cancel a move by taking focus from the card that is being moved.
   function moveFocus(target) {
     if (!target) return false;
-    if (!moveMode.isMoving() && !document.activeElement?.closest("[data-draft]")) target.focus();
+    if (!moveMode.isMoving() && !isTyping()) target.focus();
     return true;
   }
   const find = (selector) => root.querySelector(selector);
 
   function focusHeading() { moveFocus(find(".board-heading")); }
-  function focusListHeading(listId) {
-    if (find(`#list-${listId}-title`) && !isListShown(listId)) showList(listId);
-    moveFocus(find(`#list-${listId}-title`)) || focusHeading();
+  // On a small screen the target can be in a list that isn't shown: show that list first.
+  function focusInList(selector) {
+    const target = find(selector);
+    const listId = Number(target?.closest(".list-card").dataset.listId);
+    if (target && !isListShown(listId)) showList(listId);
+    moveFocus(target) || focusHeading();
   }
-  function focusListMenu(listId) {
-    const menu = `[popovertarget="menu-list-${listId}"]`;
-    if (find(menu) && !isListShown(listId)) showList(listId);
-    moveFocus(find(menu)) || focusHeading();
-  }
+  function focusListHeading(listId) { focusInList(`#list-${listId}-title`); }
+  function focusListMenu(listId) { focusInList(`[popovertarget="menu-list-${listId}"]`); }
+  function focusCard(cardId) { focusInList(`.card-chip[data-card-id="${cardId}"]`); }
+  function focusCardMenu(cardId) { focusInList(`[popovertarget="menu-card-${cardId}"]`); }
   function focusListDoneToggle(listId) {
     moveFocus(find(`.list-card[data-list-id="${listId}"] .done-toggle`)) || focusHeading();
   }
   function focusAddList() { if (!moveMode.isMoving()) focusAddForm(root, "list"); }
   function focusAddCard(listId) { if (!moveMode.isMoving()) focusAddForm(root, `card-${listId}`); }
 
-  // On a small screen the card can be in a list that isn't shown: show that list first.
-  function reveal(cardId) {
-    const item = find(`.card-item[data-card-id="${cardId}"]`);
-    if (item && !item.checkVisibility()) showList(Number(item.dataset.listId));
-  }
-  function focusCard(cardId) {
-    reveal(cardId);
-    moveFocus(find(`.card-chip[data-card-id="${cardId}"]`)) || focusHeading();
-  }
-  function focusCardMenu(cardId) {
-    reveal(cardId);
-    moveFocus(find(`[popovertarget="menu-card-${cardId}"]`)) || focusHeading();
-  }
-
   // False when the list is there but hidden, which only happens below 768 px.
   function isListShown(listId) {
     return find(`.list-card[data-list-id="${listId}"]`)?.checkVisibility() ?? false;
   }
   function showList(listId) {
-    if (moveMode.isMoving()) return; // the view follows the card
-    ui.selectedListId = listId;
-    paint();
+    if (!moveMode.isMoving()) markCurrent(listId); // else the view follows the card
   }
-  // The same without a redraw, for a card that is being moved.
+  // For a card that is being moved.
   function showOnly(listId) {
-    if (wide.matches) return; // every list shows
+    if (!wide.matches) markCurrent(listId); // else every list shows
+  }
+  function markCurrent(listId) {
     ui.selectedListId = listId;
     for (const list of root.querySelectorAll(".list-card")) {
       list.classList.toggle("is-current", Number(list.dataset.listId) === listId);
@@ -256,10 +243,6 @@ export function createBoardView(root) {
     find(".list-switcher").value = listId;
   }
 
-  function beginMove(cardId) {
-    reveal(cardId);
-    moveMode.begin(cardId);
-  }
   function showCardAt(cardId, place) {
     showOnly(place.listId);
     moveMode.place(cardId, place);
@@ -339,7 +322,6 @@ export function createBoardView(root) {
       if (action === "toggle-done") return handlers.toggleDone(Number(cardId), e.target.checked);
       if (action !== "switch-list") return;
       showList(Number(e.target.value));
-      moveFocus(find(".list-switcher")); // the redraw made a new select
       handlers.selectList(ui.selectedListId);
     });
 
@@ -353,6 +335,6 @@ export function createBoardView(root) {
     render, bindActions, showList, isListShown,
     focusHeading, focusListHeading, focusListMenu, focusListDoneToggle, keepRename, focusRename,
     focusAddList, focusAddCard, focusCard, focusCardMenu,
-    beginMove, showCardAt, endMove: moveMode.stop, putCardBack: moveMode.putBack,
+    beginMove: moveMode.begin, showCardAt, endMove: moveMode.stop, putCardBack: moveMode.putBack,
   };
 }

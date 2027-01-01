@@ -3,7 +3,7 @@ import { formatDate } from "../text.js";
 import { icon } from "/design-system/components/icons.js";
 import { pictureTint, lineWidth, countFacts, openName } from "./picture.js";
 import { renderMenu, bindMenus, isMenuOpen } from "../menu.js";
-import { renderAddForm, bindAddForms, focusAddForm, takeDrafts, putDrafts } from "../add-form.js";
+import { renderAddForm, bindAddForms, focusAddForm, isTyping, takeDrafts, putDrafts } from "../add-form.js";
 
 // The boards page: a tile per board, with the board in miniature, and "Add board" as the last tile.
 // No fetch, no logic. Holds only which board is being renamed.
@@ -79,9 +79,8 @@ export function createBoardsView(root) {
 
   // ---- Focus ----
 
-  // A save that lands while the user types in another input must not take the caret away.
   function focusOn(selector) {
-    if (document.activeElement?.closest("[data-draft]")) return;
+    if (isTyping()) return;
     (root.querySelector(selector) ?? root.querySelector(".boards-heading"))?.focus();
   }
   function focusHeading() { focusOn(".boards-heading"); }

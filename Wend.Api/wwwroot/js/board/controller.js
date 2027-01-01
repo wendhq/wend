@@ -1,4 +1,5 @@
 import { setSelectedListId } from "../prefs.js";
+import { countOf } from "../text.js";
 import { activeCards, placeOf, stepPlace, withCardAt, serverPosition, moveText } from "./arrange.js";
 
 const CARD_GONE = "Couldn't move the card. It no longer exists.";
@@ -54,8 +55,7 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
       const list = lists.find((l) => l.id === listId);
       if (!list) return;
       setSelectedListId(boardId, listId);
-      const count = activeCards(list).length;
-      announce(`Showing ${list.title}, ${count} ${count === 1 ? "card" : "cards"}.`);
+      announce(`Showing ${list.title}, ${countOf(activeCards(list).length, "card")}.`);
     },
     create: async (title) => {
       try {
@@ -66,8 +66,7 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
         return true;
       } catch (error) {
         // No reload: it could take the typed text with it.
-        await onSaveFailed(error, "Couldn't add the list. Please try again.");
-        return Boolean(error?.reload); // saved, only the reload failed
+        return onSaveFailed(error, "Couldn't add the list. Please try again.");
       }
     },
     createCard: async (listId, title) => {
@@ -77,11 +76,9 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
         return true;
       } catch (error) {
         if (error?.status === 404) {
-          await onSaveFailed(error, "Couldn't add the card. That list no longer exists.", () => { view.focusHeading(); });
-        } else {
-          await onSaveFailed(error, "Couldn't add the card. Please try again.");
+          return onSaveFailed(error, "Couldn't add the card. That list no longer exists.", () => { view.focusHeading(); });
         }
-        return Boolean(error?.reload); // saved, only the reload failed
+        return onSaveFailed(error, "Couldn't add the card. Please try again.");
       }
     },
     rename: async (listId, text) => {

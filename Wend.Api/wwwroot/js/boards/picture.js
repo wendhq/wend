@@ -1,4 +1,4 @@
-import { formatDate } from "../text.js";
+import { countOf, formatDate } from "../text.js";
 
 // What a board tile shows, worked out from GET /api/boards. No HTML here.
 
@@ -17,10 +17,8 @@ export function lineWidth(titleLength) {
   return Math.min(100, Math.max(16, titleLength * 4));
 }
 
-const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
 export function countFacts({ listCount, cardCount }) {
-  return [count(listCount, "list"), count(cardCount, "card")];
+  return [countOf(listCount, "list"), countOf(cardCount, "card")];
 }
 
 // The picture is hidden from screen readers, so the facts are in the button's name.

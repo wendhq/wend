@@ -49,7 +49,7 @@ function showForm({ form }) {
   form.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-export function openAddForm(root, key) {
+function openAddForm(root, key) {
   const slot = parts(root, key);
   if (!slot) return;
   setOpen(slot, true);
@@ -57,18 +57,20 @@ export function openAddForm(root, key) {
   showForm(slot);
 }
 
-export function closeAddForm(root, key) {
+function closeAddForm(root, key) {
   const slot = parts(root, key);
   if (!slot) return;
   slot.input.value = "";
   setOpen(slot, false);
 }
 
+// A save that lands while the user types in another input must not take the caret away.
+export const isTyping = () => Boolean(document.activeElement?.closest("[data-draft]"));
+
 // Focus the open input, or the button when the form is closed.
 export function focusAddForm(root, key) {
   const slot = parts(root, key);
-  // A save that lands while the user types in another input must not take the caret away.
-  if (!slot || document.activeElement?.closest("[data-draft]")) return;
+  if (!slot || isTyping()) return;
   (slot.form.hidden ? slot.button : slot.input).focus();
 }
 
