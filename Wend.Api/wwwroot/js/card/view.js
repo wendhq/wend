@@ -14,7 +14,7 @@ import { renderChecklist } from "./checklist.js";
 export function createCardView(root) {
   let lastCard = null;
   let lastPalette = [];
-  const ui = { pickerOpen: false, mode: "list", editingId: null, editMode: false, doneOpen: false, renamingId: null };
+  const ui = { pickerOpen: false, mode: "list", editingId: null, editMode: false, doneOpen: false, renamingId: null, color: null };
 
   function render(card, palette) {
     lastCard = card;
@@ -94,9 +94,12 @@ export function createCardView(root) {
   // ---- Focus ----
 
   // A save that lands while the user types in another input must not take the caret away.
+  // What had focus can be gone after a reload. Then the heading gets it, and not <body>.
   function focusOn(selector) {
     if (document.activeElement?.closest("[data-draft]")) return;
-    root.querySelector(selector)?.focus();
+    const target = root.querySelector(selector);
+    if (target) target.focus();
+    else if (document.activeElement === document.body) root.querySelector(".card-heading")?.focus();
   }
   function focusHeading() { focusOn(".card-heading"); }
   function focusTitleTrigger() { focusOn('[data-action="rename-title"]'); }
@@ -145,12 +148,22 @@ export function createCardView(root) {
     return ui.editMode;
   }
   function setPicker(open, mode = "list", editingId = null) {
-    Object.assign(ui, { pickerOpen: open, mode, editingId });
+    Object.assign(ui, { pickerOpen: open, mode, editingId, color: null });
     paint();
     if (!open) focusPickerTrigger();
     else if (mode === "list") focusPicker();
     else focusLabelName();
   }
+
+  function openPicker() { setPicker(true); }
+
+  // ---- Unsaved notes and due date ----
+
+  // defaultValue is what the last redraw got from the server, and a kept draft only changes value.
+  const editFields = () => [...root.querySelectorAll('[data-draft="notes"], [data-draft="due"]')];
+  const hasUnsavedChanges = () => editFields().some((el) => el.value !== el.defaultValue);
+  // Everything that drops them asks first. Answers true when it is fine to go on.
+  const confirmDiscard = () => !hasUnsavedChanges() || confirm("Discard your changes to this card?");
 
   // ---- Events ----
 
@@ -164,13 +177,8 @@ export function createCardView(root) {
       try { await save(); } finally { saving.delete(action); }
     }
 
-    // "Stop editing" and Escape drop what isn't saved, so they ask first. defaultValue is what the
-    // last redraw got from the server, and a kept draft only changes value.
     function leaveOrEnterEditMode() {
-      const fields = [...root.querySelectorAll('[data-draft="notes"], [data-draft="due"]')];
-      const unsaved = ui.editMode && fields.some((el) => el.value !== el.defaultValue);
-      if (unsaved && !confirm("Discard your changes to this card?")) return;
-      h.toggleEditMode();
+      if (confirmDiscard()) h.toggleEditMode();
     }
 
     root.addEventListener("submit", (e) => {
@@ -179,10 +187,16 @@ export function createCardView(root) {
       const { elements } = e.target; // form.name would be the form's own attribute
       const text = elements.text?.value.trim();
       switch (action) {
-        case "save":
-          return once(action, () => h.save({
-            title: lastCard.title, description: elements.description.value, dueDate: elements.dueDate.value || null,
-          }));
+        case "save": {
+          const typed = editFields().map((el) => el.value);
+          return once(action, async () => {
+            if (!(await h.save({
+              title: lastCard.title, description: elements.description.value, dueDate: elements.dueDate.value || null,
+            }))) return;
+            // The server trims the notes, so show what it saved. Text typed during the save stays.
+            editFields().forEach((el, i) => { if (el.value === typed[i]) el.value = el.defaultValue; });
+          });
+        }
         case "add-label":
         case "save-label": {
           const name = elements.name.value.trim();
@@ -213,6 +227,7 @@ export function createCardView(root) {
     });
 
     root.addEventListener("change", (e) => {
+      if (e.target.name === "colour") ui.color = e.target.value;
       const { action, itemId, labelId } = e.target.dataset;
       if (action === "toggle-item") return h.toggleItem(Number(itemId), e.target.checked);
       if (action !== "toggle-label") return;
@@ -259,6 +274,7 @@ export function createCardView(root) {
   return {
     render, bindActions, toggleEditMode,
     focusHeading, focusTitleTrigger, focusDoneToggle, focusEditToggle, focusSaveNotes,
+    hasUnsavedChanges, confirmDiscard, openPicker,
     focusPickerTrigger, focusPicker, focusToggle,
     focusAddInput, focusDoneStripToggle, focusRenameTrigger, focusItem, focusItemAction,
   };

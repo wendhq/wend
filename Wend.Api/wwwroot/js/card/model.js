@@ -32,7 +32,7 @@ export function createCardModel(cardId) {
       newest = mine;
       return mine;
     },
-    // description is left exactly as typed: notes are prose, and prose is the writer's business.
+    // description keeps its first letter as typed: notes are prose, and prose is the writer's business.
     async save({ title, description, dueDate }) {
       await api(`/api/cards/${cardId}`, { method: "PUT", body: JSON.stringify({ title: capitaliseFirst(title), description, dueDate }) });
       await reloadAfterWrite(() => this.load());
@@ -74,7 +74,12 @@ export function createCardModel(cardId) {
     },
     async createLabel(name, colour) {
       const label = await api(`/api/boards/${card.boardId}/labels`, { method: "POST", body: JSON.stringify({ name: capitaliseFirst(name), colour }) });
-      await api(`/api/cards/${cardId}/labels`, { method: "POST", body: JSON.stringify({ labelId: label.id }) }); // auto-attach
+      try {
+        await api(`/api/cards/${cardId}/labels`, { method: "POST", body: JSON.stringify({ labelId: label.id }) }); // auto-attach
+      } catch (error) {
+        error.labelCreated = true; // trying again would make a second one
+        throw error;
+      }
       await reloadAfterWrite(() => this.load());
     },
     async editLabel(id, name, colour) {

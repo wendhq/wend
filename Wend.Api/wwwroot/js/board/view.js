@@ -284,6 +284,7 @@ export function createBoardView(root) {
         return home?.listId === place.listId && home.index === place.index;
       },
       onDrop: handlers.dropCard,
+      onStart: () => moveMode.putBackNow(),
     });
     bindAddForms(root, (form, title) => (form.dataset.action === "create"
       ? handlers.create(title)

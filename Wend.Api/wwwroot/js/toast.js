@@ -1,12 +1,12 @@
-// Two toasts at most, in the shell's #toast-region: one with an action (Undo) and one for a failure.
-// Each has its own slot, so a failure never replaces a running Undo, which is the only way to get a
-// deleted card back. A toast dismisses itself after a timeout that PAUSES while the pointer is over it
+// Three toasts at most, in the shell's #toast-region: Undo for something deleted ("action"), Undo for a
+// card that was marked as done ("done"), and a failure. Each has its own slot, so nothing but another
+// delete replaces a running delete Undo, which is the only way to get a deleted card back. A toast dismisses itself after a timeout that PAUSES while the pointer is over it
 // or keyboard focus is inside it, so it can't vanish before a keyboard or screen-reader user reaches
 // it. No business logic: the caller supplies the message and the callbacks.
 const TIMEOUT_MS = 12000; // long enough for a keyboard / screen-reader user to reach Undo
 
 export function createToast(region) {
-  const open = { action: null, failure: null };
+  const open = { action: null, done: null, failure: null };
 
   function dismiss(slot) {
     const toast = open[slot];
@@ -47,33 +47,37 @@ export function createToast(region) {
     el.append(text, ...(action ? [action] : []), close);
 
     const toast = { el, close, remaining: TIMEOUT_MS, startedAt: 0, timerId: null };
-    const pause = () => {
+    const holding = { pointer: false, focus: false };
+    const pause = (what) => {
+      holding[what] = true;
       if (!toast.timerId) return;
       clearTimeout(toast.timerId);
       toast.timerId = null;
       toast.remaining -= Date.now() - toast.startedAt; // bank the elapsed time
     };
-    const resume = () => {
+    const resume = (what) => {
+      holding[what] = false;
+      if (holding.pointer || holding.focus) return;
       if (toast.timerId || open[slot] !== toast) return;
       startTimer(slot, toast, Math.max(toast.remaining, 0));
     };
-    el.addEventListener("mouseenter", pause);
-    el.addEventListener("mouseleave", resume);
-    el.addEventListener("focusin", pause);
-    el.addEventListener("focusout", (e) => { if (!el.contains(e.relatedTarget)) resume(); });
+    el.addEventListener("mouseenter", () => pause("pointer"));
+    el.addEventListener("mouseleave", () => resume("pointer"));
+    el.addEventListener("focusin", () => pause("focus"));
+    el.addEventListener("focusout", (e) => { if (!el.contains(e.relatedTarget)) resume("focus"); });
 
     startTimer(slot, toast, TIMEOUT_MS);
     return toast;
   }
 
-  // The Undo toast. A new one replaces the one before it. Returns a function that closes this one only.
-  function show({ message, actionLabel, onAction, onDismissFocus, ariaLabel = "Deleted card" }) {
-    dismiss("action");
-    const action = button("toast-action", actionLabel, () => { dismiss("action"); onAction?.(); });
-    const toast = build("action", { variant: "info", ariaLabel, message, action, onDismissFocus });
-    open.action = toast;
+  // An Undo toast. A new one replaces the one before it in the same slot. Returns a function that closes this one only.
+  function show({ message, actionLabel, onAction, onDismissFocus, ariaLabel = "Deleted card", slot = "action" }) {
+    dismiss(slot);
+    const action = button("toast-action", actionLabel, () => { dismiss(slot); onAction?.(); });
+    const toast = build(slot, { variant: "info", ariaLabel, message, action, onDismissFocus });
+    open[slot] = toast;
     region.append(toast.el);
-    return () => { if (open.action === toast) dismiss("action"); };
+    return () => { if (open[slot] === toast) dismiss(slot); };
   }
 
   // The failure toast. Goes first in the region, so it sits above a running Undo.
@@ -87,8 +91,7 @@ export function createToast(region) {
   }
 
   function dismissAll() {
-    dismiss("action");
-    dismiss("failure");
+    for (const slot of Object.keys(open)) dismiss(slot);
   }
 
   return { show, fail, dismissAll };

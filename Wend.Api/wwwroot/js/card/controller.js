@@ -32,6 +32,7 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 await model.save({title, description, dueDate});
                 announce("Card saved.");
                 view.focusSaveNotes();
+                return true;
             } catch (error) {
                 await onSaveFailed(error, "Couldn't save the card. Please try again.");
             }
@@ -143,7 +144,11 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 announce(`Created label ${name}.`);
                 return true;
             } catch (error) {
-                await onSaveFailed(error, "Couldn't create the label. Please try again.");
+                if (error.labelCreated) {
+                    await onSaveFailed(error, "The label was created, but not added to the card. Choose it in the list.", () => { view.openPicker(); });
+                } else {
+                    await onSaveFailed(error, "Couldn't create the label. Please try again.");
+                }
             }
         },
         editLabel: async (id, name, colour) => {

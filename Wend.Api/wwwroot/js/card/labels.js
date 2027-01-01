@@ -5,7 +5,8 @@ import { wendIcon } from "../icons.js";
 export const LABEL_COLOURS = ["mint", "cyan", "amber", "rose", "lilac", "slate"];
 
 // Returns the Labels-section HTML from (card, palette, ui). Pure: no state, no fetch.
-// ui = { pickerOpen, mode: "list" | "create" | "edit", editingId }.
+// ui = { pickerOpen, mode: "list" | "create" | "edit", editingId, color }. color is the one chosen in the
+// open form, and null until then.
 export function renderLabels(card, palette, ui) {
   const attached = card.labels ?? [];
   const attachedChips = attached.length
@@ -57,7 +58,7 @@ export function renderLabels(card, palette, ui) {
 function labelForm(ui, palette) {
   const editing = ui.mode === "edit" ? palette.find((l) => l.id === ui.editingId) : null;
   const name = editing ? editing.name : "";
-  const chosen = editing ? editing.colour : LABEL_COLOURS[0];
+  const chosen = ui.color ?? editing?.colour ?? LABEL_COLOURS[0];
   const swatches = LABEL_COLOURS
     .map(
       (key) => `

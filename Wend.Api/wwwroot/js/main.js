@@ -79,14 +79,27 @@ for (const type of ["dragover", "drop"]) {
 // listeners are discarded with the old element: no cross-talk, no leaks. isCurrent() turns false
 // once another screen is mounted, so a late answer can't replace the screen the user is on.
 let screen = 0;
+let editor = null; // the card screen's view while it is open: it can hold notes that aren't saved
 function mount(build) {
   const mine = ++screen;
+  editor = null;
   setTitle(); // plain "Wend" until the new screen knows its name
   signInLink.hidden = true; // only the landing page shows it, and turns it on itself
   app.replaceChildren();
   const root = document.createElement("div");
   app.append(root);
   build(root, () => mine === screen);
+}
+
+// For the ways out of a screen that the user picks.
+const mayLeave = () => !editor || editor.confirmDiscard();
+
+// After an Undo that finished in the background: show the screen it belongs to, but never over unsaved
+// notes or a screen the user has gone to since.
+function showAfterUndo(startedOn, show) {
+  if (screen !== startedOn) return;
+  if (!editor?.hasUnsavedChanges()) show();
+  else if (document.activeElement === document.body) focusScreenHeading();
 }
 
 // A signed-out form. The board stands beside it, outside the root, so redrawing the form leaves it alone.
@@ -185,6 +198,8 @@ function showBoard(boardId, focusCardId) {
       onBack: () => showOverview(boardId),
       onOpenCard: (cardId) => showCard(cardId, boardId),
       onSaveFailed: loader.saveFailed,
+      onRefused: reportFailure,
+      onNotDone: closeDoneToast,
     });
     model.subscribe((board) => { if (isCurrent()) setTitle(board.title); });
     loader.load();
@@ -195,7 +210,7 @@ function showCard(cardId, boardId, focusItemId) {
   mount((root, isCurrent) => {
     const model = createCardModel(cardId);
     const view = createCardView(root);
-    let closeDoneToast;
+    editor = view;
     const loader = screenLoader(model, root, isCurrent, {
       onLoaded: () => {
         if (focusItemId) view.focusItem(focusItemId);
@@ -207,7 +222,7 @@ function showCard(cardId, boardId, focusItemId) {
       },
     });
     createCardController(model, view, announce, {
-      onBack: () => showBoard(boardId, cardId), // return → focus the card we opened
+      onBack: () => { if (mayLeave()) showBoard(boardId, cardId); }, // return → focus the card we opened
       onDeleted: (deletedId, title) => {
         if (signedOut()) return; // the title must not show on the sign-in screen
         if (isCurrent()) showBoard(boardId); // card is gone → back to the board, focus the heading
@@ -216,7 +231,19 @@ function showCard(cardId, boardId, focusItemId) {
       },
       onItemDeleted: (itemId, text) => {
         if (signedOut()) return;
-        offerItemUndo(itemId, text, cardId, boardId);
+        // Still on this card: only the checklist changes, so edit mode and typed text stay.
+        const showHere = async () => {
+          if (!isCurrent()) return false;
+          try {
+            await model.load();
+            if (isCurrent()) view.focusItem(itemId);
+          } catch (error) {
+            error.reload = true; // the item is back, only the reload failed
+            await loader.saveFailed(error);
+          }
+          return true;
+        };
+        offerItemUndo(itemId, text, cardId, boardId, showHere);
         announce(`Deleted: ${text}. Undo available.`);
       },
       onAutoDone: (title) => {
@@ -233,9 +260,9 @@ function showCard(cardId, boardId, focusItemId) {
           }
           return true;
         };
-        closeDoneToast = offerDoneUndo(cardId, title, boardId, undoHere);
+        offerDoneUndo(cardId, title, boardId, undoHere);
       },
-      onNotDone: () => closeDoneToast?.(),
+      onNotDone: () => closeDoneToast(cardId),
       onSaveFailed: loader.saveFailed,
     });
     model.subscribe((card) => { if (isCurrent()) setTitle(card.title); });
@@ -245,6 +272,7 @@ function showCard(cardId, boardId, focusItemId) {
 
 // The toast is the only way back, so a failed Undo offers it again.
 function offerUndo(cardId, title, boardId) {
+  closeDoneToast(cardId); // its Undo has nothing to change on a deleted card
   toast.show({
     message: `Deleted: ${title}`,
     actionLabel: "Undo",
@@ -253,11 +281,11 @@ function offerUndo(cardId, title, boardId) {
   });
 }
 
-function offerItemUndo(itemId, text, cardId, boardId) {
+function offerItemUndo(itemId, text, cardId, boardId, showHere) {
   toast.show({
     message: `Deleted: ${text}`,
     actionLabel: "Undo",
-    onAction: () => undoItemDelete(itemId, text, cardId, boardId),
+    onAction: () => undoItemDelete(itemId, text, cardId, boardId, showHere),
     onDismissFocus: () => {
       const input = document.querySelector(".item-form input");
       if (input) input.focus();
@@ -268,14 +296,20 @@ function offerItemUndo(itemId, text, cardId, boardId) {
 }
 
 // Undo takes the card out of Done. The items stay checked.
+let doneToast = null; // { cardId, close }
+function closeDoneToast(cardId) {
+  if (doneToast?.cardId === cardId) doneToast.close();
+}
 function offerDoneUndo(cardId, title, boardId, undoHere) {
-  return toast.show({
+  const close = toast.show({
+    slot: "done",
     message: `Marked as done: ${title}`,
     actionLabel: "Undo",
     onAction: () => undoDone(cardId, title, boardId, undoHere),
     onDismissFocus: focusScreenHeading,
     ariaLabel: "Card marked as done",
   });
+  doneToast = { cardId, close };
 }
 
 // what: "card" or "item". offerAgain shows the Undo toast once more, because pressing Undo closed it.
@@ -284,7 +318,7 @@ function undoFailed(error, what, offerAgain) {
   const gone = error?.status === 404;
   if (!gone && error?.status !== 401) {
     offerAgain();
-    if (document.activeElement === document.body) document.querySelector(".toast-action").focus();
+    if (document.activeElement === document.body) [...document.querySelectorAll(".toast-action")].at(-1).focus(); // the newest
   }
   reportSaveFailure(error, gone
     ? `Couldn't restore the ${what}. It no longer exists.`
@@ -297,7 +331,7 @@ async function undoDelete(cardId, title, boardId) {
     await api(`/api/cards/${cardId}/restore`, { method: "POST" });
     if (signedOut()) return;
     announce(`Restored: ${title}.`);
-    if (screen === startedOn) showBoard(boardId, cardId); // re-mount the board and focus the restored card
+    showAfterUndo(startedOn, () => showBoard(boardId, cardId)); // re-mount the board and focus the restored card
   } catch (error) {
     // Signed out or moved on while it was on its way: a 401 is no news there.
     if (screen !== startedOn && error?.status === 401) return;
@@ -312,7 +346,7 @@ async function undoDone(cardId, title, boardId, undoHere) {
     if (!here) await api(`/api/cards/${cardId}/complete`, { method: "PUT", body: JSON.stringify({ completed: false }) });
     if (signedOut()) return;
     announce(`Marked as not done: ${title}.`);
-    if (!here && screen === startedOn) showBoard(boardId, cardId);
+    if (!here) showAfterUndo(startedOn, () => showBoard(boardId, cardId));
   } catch (error) {
     // Signed out or moved on while it was on its way: a 401 is no news there.
     if (screen !== startedOn && error?.status === 401) return;
@@ -320,20 +354,20 @@ async function undoDone(cardId, title, boardId, undoHere) {
   }
 }
 
-// The toast outlives navigation, so undo RE-MOUNTS the task view from wherever we are
+// The toast outlives navigation, so undo from another screen RE-MOUNTS the task view
 // (mirrors undoDelete's navigate-on-undo) and focuses the restored item. focusItem opens
 // the Done strip first if the item came back checked.
-async function undoItemDelete(itemId, text, cardId, boardId) {
+async function undoItemDelete(itemId, text, cardId, boardId, showHere) {
   const startedOn = screen;
   try {
     await api(`/api/checklist-items/${itemId}/restore`, { method: "POST" });
     if (signedOut()) return;
     announce(`Restored: ${text}.`);
-    if (screen === startedOn) showCard(cardId, boardId, itemId);
+    if (!(await showHere())) showAfterUndo(startedOn, () => showCard(cardId, boardId, itemId));
   } catch (error) {
     // Signed out or moved on while it was on its way: a 401 is no news there.
     if (screen !== startedOn && error?.status === 401) return;
-    undoFailed(error, "item", () => offerItemUndo(itemId, text, cardId, boardId));
+    undoFailed(error, "item", () => offerItemUndo(itemId, text, cardId, boardId, showHere));
   }
 }
 
@@ -364,14 +398,14 @@ function showAccount() {
     screenLoader(model, root, isCurrent).load();
   });
 }
-document.getElementById("settings-link").addEventListener("click", showSettings);
+document.getElementById("settings-link").addEventListener("click", () => { if (mayLeave()) showSettings(); });
 
 // Inside the app the wordmark goes to the boards without a page load, which would take a running Undo
 // with it. Signed out, it is an ordinary link.
 document.querySelector(".app-logo").addEventListener("click", (e) => {
   if (signedOut() || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  showOverview(null, true);
+  if (mayLeave()) showOverview(null, true);
 });
 
 // index.html's header belongs to the signed-in app. Left visible on an auth screen, Settings is a
@@ -392,6 +426,7 @@ function showAppChrome() {
 }
 
 async function signOut() {
+  if (!mayLeave()) return;
   try {
     await api("/api/auth/logout", { method: "POST" });
   } catch (error) {

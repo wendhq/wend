@@ -9,6 +9,7 @@ const DIRECTIONS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowR
 export function createMoveMode(root, { showOnly }) {
   let handlers = {};
   let moving = null; // { cardId, listening }
+  let waiting = null; // the card that goes back when the click is over
 
   const itemOf = (cardId) => root.querySelector(`.card-item[data-card-id="${cardId}"]`);
   const titleOf = (cardId) => root.querySelector(`.card-chip[data-card-id="${cardId}"]`);
@@ -39,7 +40,7 @@ export function createMoveMode(root, { showOnly }) {
   }
 
   // Shows the card at { listId, index }, index among the other active cards.
-  function place(cardId, { listId, index }) {
+  function place(cardId, { listId, index }, scroll = true) {
     const item = itemOf(cardId);
     const list = root.querySelector(`.list-card[data-list-id="${listId}"] .card-list`);
     if (!item || !list) return;
@@ -57,7 +58,7 @@ export function createMoveMode(root, { showOnly }) {
 
     updateCount(from);
     updateCount(list.closest(".list-card"));
-    item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (scroll) item.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   function updateCount(list) {
@@ -73,13 +74,22 @@ export function createMoveMode(root, { showOnly }) {
   function putBack(cardId, home, follow) {
     stop();
     const item = itemOf(cardId);
-    const run = () => {
+    const run = (scroll) => {
       if (!item?.isConnected) return; // the click redrew the board or left it
       if (follow || item.contains(document.activeElement)) showOnly(home.listId);
-      place(cardId, home);
+      place(cardId, home, scroll);
     };
-    if (follow) run();
-    else afterClick(run);
+    if (follow) return run(true);
+    waiting = run;
+    afterClick(() => putBackNow(true));
+  }
+
+  // A drag can't wait for the end of the click: it counts the cards on the page. It doesn't scroll
+  // either, because the list must not move under the pointer.
+  function putBackNow(scroll = false) {
+    const run = waiting;
+    waiting = null;
+    run?.(scroll);
   }
 
   function bind(boardHandlers) {
@@ -106,5 +116,5 @@ export function createMoveMode(root, { showOnly }) {
     });
   }
 
-  return { bind, begin, place, stop, putBack };
+  return { bind, begin, place, stop, putBack, putBackNow };
 }

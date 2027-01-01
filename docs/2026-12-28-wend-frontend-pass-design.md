@@ -1,8 +1,8 @@
 # Wend: frontend pass design
 
 - **Date:** 2026-12-28
-- **Status:** Look and scope approved from rendered mockups. Stress-tested, waiting for Malin's read.
-- **Owners:** Malin & Henry (equal ownership). Malin builds it, Henry reviews at the end.
+- **Status:** Look and scope approved from rendered mockups. Stress-tested.
+- **Owners:** Malin & Henry (equal ownership). I build it, Henry reviews at the end.
 - **Goal:** Wend looks and works like a finished product, so it can be shown to people: a landing page, and a board, card screen and boards page that match it.
 
 ## Scope
@@ -198,11 +198,11 @@ The label text colors are made for dark backgrounds. Measured on the tinted chip
 - **Rough data** for the same check: an empty board, 20 lists, 100 cards in one list, a 200-character title without spaces, emoji, and a card, list and board named `x" onfocus="alert(1)`.
 - **Things going wrong:** API stopped, slow and answering 500 on `/`. Network off during a move and during an add. The card deleted in a second tab. Two quick drags on a slow connection. A file dropped on the board. An error while an Undo toast is showing. A refresh right after signing in. Each emailed link opened signed out.
 - **By hand:** the whole flow with keyboard only, with every row of the focus table checked and never landing on `<body>`. Also drag in Chrome and Firefox, 200 % text, reduced motion, forced colors.
-- **With NVDA,** by Malin after steps 4 and 7, in browse mode and focus mode: the landing board, the menu, all three ways to move, add, delete and undo, a failed save, the load error. The landing page only keeps "every change is read out" if this passes. The result goes in the pull request.
+- **With NVDA,** by me after steps 4 and 7, in browse mode and focus mode: the landing board, the menu, all three ways to move, add, delete and undo, a failed save, the load error. The landing page only keeps "every change is read out" if this passes. The result goes in the pull request.
 
 ## Build order
 
-One branch, one pull request, one commit per step. Malin looks at each finished screen before the next one starts. Every commit passes the tests and has no control that does nothing.
+One branch, one pull request, one commit per step. I look at each finished screen before the next one starts. Every commit passes the tests and has no control that does nothing.
 
 1. Design system sync
 2. Shared pieces: menu, dates, headings, tab titles, label colors, load error, toasts, `arrange.js`, the unit tests and the CI step

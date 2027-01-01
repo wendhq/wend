@@ -10,7 +10,8 @@ const CONTROLS = ".menu-button, [popover], input, label";
 // button, because Firefox before 147 can't drag a button.
 //   isHome(cardId, place)  true when the card is already there: no line, and the drop sends nothing
 //   onDrop(cardId, place)
-export function bindDrag(root, { isHome, onDrop }) {
+//   onStart()              before the first line is drawn
+export function bindDrag(root, { isHome, onDrop, onStart }) {
   let cardId = null; // remembered here, so a file, text or a card from another tab is never a card
   let pressed = null; // dragstart only names the <li>, so remember what the mouse went down on
 
@@ -53,7 +54,11 @@ export function bindDrag(root, { isHome, onDrop }) {
     cardId = Number(item.dataset.cardId);
     e.dataTransfer.setData(CARD_TYPE, String(cardId));
     e.dataTransfer.effectAllowed = "move";
-    requestAnimationFrame(() => { if (cardId !== null) item.classList.add("is-dragging"); }); // after the drag image is taken
+    requestAnimationFrame(() => { // after the drag image is taken
+      if (cardId === null) return;
+      onStart();
+      item.classList.add("is-dragging");
+    });
   });
 
   root.addEventListener("dragover", (e) => {

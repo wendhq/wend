@@ -2,11 +2,13 @@ import { setSelectedListId } from "../prefs.js";
 import { activeCards, placeOf, stepPlace, withCardAt, serverPosition, moveText } from "./arrange.js";
 
 const CARD_GONE = "Couldn't move the card. It no longer exists.";
+const STILL_SAVING = "Still saving the last move. Try again in a moment.";
 
 // Wires the board view to the model: announces results, places focus, confirms list deletes and sends
 // card moves. onBack() returns to the overview; onOpenCard(cardId) opens a card. onSaveFailed(error,
-// message, afterReload) is main.js's screenLoader().saveFailed.
-export function createBoardController(model, view, announce, { onBack, onOpenCard, onSaveFailed } = {}) {
+// message, afterReload) is main.js's screenLoader().saveFailed. onRefused(message) is heard and seen.
+// onNotDone(cardId): the card was taken out of Done.
+export function createBoardController(model, view, announce, { onBack, onOpenCard, onSaveFailed, onRefused, onNotDone } = {}) {
   let lists = [];
   let boardId = null;
   let savingId = null; // the card whose move is being saved. One at a time, however it was started.
@@ -120,7 +122,7 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
     startMove: (cardId) => {
       const home = placeOf(lists, cardId);
       if (!home) return;
-      if (savingId !== null) return announce("Still saving the last move.");
+      if (savingId !== null) return onRefused?.(STILL_SAVING);
       mode = { cardId, home, place: home };
       view.beginMove(cardId);
       announce(moveText.started(cardAt(home).title));
@@ -158,6 +160,7 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
       try {
         await model.setCardDone(cardId, completed);
         announce(completed ? `Marked done: ${title}.` : `Restored: ${title}.`);
+        if (!completed) onNotDone?.(cardId);
         if (completed) view.focusListDoneToggle(list?.id);
         else view.focusCard(cardId);
       } catch (error) {
@@ -173,7 +176,7 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
   // arrange.js. Answers true when the move was saved.
   async function moveCard(cardId, place) {
     if (savingId !== null) {
-      announce("Still saving the last move.");
+      onRefused?.(STILL_SAVING);
       return false;
     }
     const position = serverPosition(lists, cardId, place);

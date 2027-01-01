@@ -129,13 +129,15 @@ export function bindAddForms(root, onAdd) {
   });
 }
 
-// Around a repaint: const drafts = takeDrafts(root); root.innerHTML = ...; putDrafts(root, drafts);
+// Text that was typed is put back. An input that was only open gets the server's newest value, so an old
+// one is never saved over it. Around a repaint: const drafts = takeDrafts(root); root.innerHTML = ...; putDrafts(root, drafts);
 export function takeDrafts(root) {
   return [...root.querySelectorAll("[data-draft]")]
     .filter((input) => !input.closest("[hidden]"))
     .map((input) => ({
       key: input.dataset.draft,
       value: input.value,
+      changed: input.value !== input.defaultValue,
       start: input.selectionStart,
       end: input.selectionEnd,
       focused: input === document.activeElement,
@@ -143,12 +145,12 @@ export function takeDrafts(root) {
 }
 
 export function putDrafts(root, drafts) {
-  for (const { key, value, start, end, focused } of drafts) {
+  for (const { key, value, changed, start, end, focused } of drafts) {
     const input = root.querySelector(`[data-draft="${key}"]`);
     if (!input) continue; // its list is gone, or the rename was saved
     const slot = parts(root, key);
     if (slot) setOpen(slot, true);
-    input.value = value;
+    if (changed) input.value = value;
     if (!focused) continue;
     input.focus({ preventScroll: true });
     if (start !== null) input.setSelectionRange(start, end);
