@@ -3,16 +3,15 @@ import { formatDate } from "../text.js";
 import { getPrefs, getSelectedListId } from "../prefs.js";
 import { icon } from "/design-system/components/icons.js";
 import { renderMenu, bindMenus, isMenuOpen } from "../menu.js";
-import { renderAddForm, bindAddForms, openAddForm, focusAddForm, takeDrafts, putDrafts } from "../add-form.js";
+import { renderAddForm, bindAddForms, focusAddForm, takeDrafts, putDrafts } from "../add-form.js";
 import { activeCards, placeOf } from "./arrange.js";
 import { createMoveMode } from "./move-mode.js";
 import { bindDrag } from "./drag.js";
 
-// Renders one board: back link, title, the list switcher for small screens, and the row of lists with
-// "Add list" as its last column. Small screens have "Add list" beside the title. Each list has a menu,
-// its active cards (each with a menu), a collapsible Done strip and "Add card". The whole board is
-// redrawn after every change, so paint() carries over what a redraw would lose: typed text, the caret
-// and how far the row of lists is scrolled.
+// Renders one board: back link, title, the list switcher for small screens, and the lists with "Add
+// list" after the last one. Small screens have "Add list" beside the title. Each list has a menu, its
+// active cards (each with a menu), a collapsible Done strip and "Add card". The whole board is redrawn
+// after every change, so paint() carries over what a redraw would lose: typed text and the caret.
 export function createBoardView(root) {
   let lastBoard = null;
   const ui = { doneOpenLists: new Set(), renamingId: null, selectedListId: null };
@@ -37,31 +36,27 @@ export function createBoardView(root) {
     }
 
     const drafts = takeDrafts(root);
-    const scrollLeft = root.querySelector(".board-scroller")?.scrollLeft ?? 0;
 
     root.innerHTML = `
-      <div class="board-view">
+      <div class="board-view" style="--cells:${lists.length + 1}">
         <button type="button" class="btn back-link" data-action="back">← Boards</button>
         <div class="board-top">
           <h1 class="board-heading" tabindex="-1">${escapeHtml(title)}</h1>
-          <button type="button" class="btn btn-ghost" data-action="go-add-list" hidden>${icon("plus", { size: 18 })}Add list</button>
         </div>
         ${lists.length ? renderSwitcher(lists) : `<p class="empty">No lists yet. Add one to get started, for example "To do".</p>`}
-        <div class="board-scroller"><ul class="list-columns">
+        <ul class="list-columns">
           ${lists.map(renderList).join("")}
           <li class="list-add" role="none">
             ${renderAddForm({ key: "list", action: "create", buttonText: "Add list", buttonName: "Add list", inputName: "List name", showName: true })}
           </li>
-        </ul></div>
+        </ul>
       </div>`;
 
-    updateScroller();
     placeAddList();
-    root.querySelector(".board-scroller").scrollLeft = scrollLeft;
     putDrafts(root, drafts);
   }
 
-  // The last column from 768 px, beside the title below that, where one list shows at a time.
+  // After the last list from 768 px, beside the title below that, where one list shows at a time.
   function placeAddList() {
     const slot = root.querySelector('[data-add-key="list"]');
     const home = root.querySelector(wide.matches ? ".list-add" : ".board-top");
@@ -70,32 +65,11 @@ export function createBoardView(root) {
       home.append(slot);
       if (slot.contains(activeElement)) activeElement.focus(); // moving an element drops its focus
     }
-    updateShortcut();
   }
 
-  // With more lists than fit, the last column is out of sight. Then the title row has a way there.
-  function updateShortcut() {
-    const scroller = root.querySelector(".board-scroller");
-    if (!scroller) return; // the load error is showing
-    root.querySelector("[data-action=go-add-list]").hidden = !wide.matches || scroller.scrollWidth <= scroller.clientWidth;
-  }
-  new ResizeObserver(updateShortcut).observe(root);
-
-  // The row of lists only scrolls from 768 px. There it needs a tab stop and a name, so it can be
-  // scrolled with the keyboard. Below that a tab stop would do nothing.
-  function updateScroller() {
-    const scroller = root.querySelector(".board-scroller");
-    const attributes = { tabindex: "0", role: "region", "aria-label": "Lists" };
-    for (const [name, value] of Object.entries(attributes)) {
-      if (wide.matches) scroller.setAttribute(name, value);
-      else scroller.removeAttribute(name);
-    }
-  }
   function onWidthChange() {
     if (!root.isConnected) return wide.removeEventListener("change", onWidthChange); // the user left this screen
-    if (!root.querySelector(".board-scroller")) return; // the load error is showing
-    updateScroller();
-    placeAddList();
+    if (root.querySelector(".board-view")) placeAddList(); // not when the load error is showing
   }
   wide.addEventListener("change", onWidthChange);
 
@@ -235,17 +209,15 @@ export function createBoardView(root) {
     if (find(`#list-${listId}-title`) && !isListShown(listId)) showList(listId);
     moveFocus(find(`#list-${listId}-title`)) || focusHeading();
   }
-  function focusListMenu(listId) { moveFocus(find(`[popovertarget="menu-list-${listId}"]`)) || focusHeading(); }
+  function focusListMenu(listId) {
+    const menu = `[popovertarget="menu-list-${listId}"]`;
+    if (find(menu) && !isListShown(listId)) showList(listId);
+    moveFocus(find(menu)) || focusHeading();
+  }
   function focusListDoneToggle(listId) {
     moveFocus(find(`.list-card[data-list-id="${listId}"] .done-toggle`)) || focusHeading();
   }
-  // The button in the title row when it shows, so the row of lists stays where it is.
-  function focusAddList() {
-    if (!find(".board-top")) return;
-    const shortcut = find("[data-action=go-add-list]");
-    if (shortcut.hidden) focusAddForm(root, "list");
-    else moveFocus(shortcut);
-  }
+  function focusAddList() { focusAddForm(root, "list"); }
   function focusAddCard(listId) { focusAddForm(root, `card-${listId}`); }
 
   // On a small screen the card can be in a list that isn't shown: show that list first.
@@ -333,7 +305,6 @@ export function createBoardView(root) {
       const listId = Number(button.dataset.listId);
       switch (button.dataset.action) {
         case "back": return handlers.back();
-        case "go-add-list": return openAddForm(root, "list");
         case "open-card": return handlers.openCard(cardId);
         case "card-arrows": return handlers.startMove(cardId);
         case "card-up": return handlers.stepCard(cardId, "up");
@@ -358,14 +329,6 @@ export function createBoardView(root) {
       showList(Number(e.target.value));
       moveFocus(find(".list-switcher")); // the redraw made a new select
       handlers.selectList(ui.selectedListId);
-    });
-
-    // The browser leaves a wide button where it is when 32 px of it shows. Keyboard only: with a mouse
-    // the row would move between the press and the click.
-    root.addEventListener("focusin", (e) => {
-      if (e.target.matches(".board-scroller .add-button:focus-visible")) {
-        e.target.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }
     });
 
     root.addEventListener("keydown", (e) => {

@@ -19,6 +19,7 @@ export function createBoardsView(root) {
   function paint() {
     const drafts = takeDrafts(root);
     root.innerHTML = `
+      <div class="boards-view" style="--cells:${lastBoards.length + 1}">
       <h1 class="boards-heading" tabindex="-1">Boards</h1>
       ${lastBoards.length ? "" : `<p class="empty boards-empty">A board holds one project: lists, and the cards you move between them. Add your first one here.</p>`}
       <ul class="board-tiles">
@@ -26,7 +27,8 @@ export function createBoardsView(root) {
         <li class="board-tile board-tile-add">
           ${renderAddForm({ key: "board", action: "create", buttonText: "Add board", buttonName: "Add board", inputName: "New board name" })}
         </li>
-      </ul>`;
+      </ul>
+      </div>`;
     putDrafts(root, drafts);
   }
 

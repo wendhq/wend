@@ -82,8 +82,9 @@ The playable board runs in memory: it calls no API and saves nothing. The page l
 - **Done cards** have no menu, can't be dragged, and the Done strip is not a place to drop. Their checkbox restores them, as today.
 - **"Add card" and "Add list"** are buttons that open an input in place, with visible "Add" and "Cancel" buttons. Enter adds and keeps the input open for the next one. Escape and Cancel close it, discard the text and return focus to the button. An input with text in it stays open when it loses focus. An empty one closes without redrawing the board, so the click that closed it still lands.
 - **Drafts survive.** An open input keeps its text and caret when the board redraws. If adding fails, the text stays.
-- **Width:** from 1024 px the board uses the full window, and each list is 16 to 24 rem wide. "Add list" is the last column, dashed and as wide as a list, so the new list lands where its form was. When the lists do not fit, a second "Add list" in the heading row opens the same form and scrolls to it. The input has a visible "List name" label. Below 768 px "Add list" sits in the heading row instead, and its form opens at full width under the name. There, one list shows at a time with the existing select, and a new list becomes the one shown.
-- **Many lists:** the page never scrolls sideways. The row of lists does, and it can be reached and scrolled with the keyboard.
+- **Width:** from 768 px the board uses the window. The lists share a row, each at least 15.5 rem wide, and the ones that do not fit continue on rows below. Too few lists to fill the window are centered. "Add list" comes after the last list, dashed and as wide as a list. The input has a visible "List name" label. Below 768 px "Add list" sits in the heading row instead, and its form opens at full width under the name. There, one list shows at a time with the existing select, and a new list becomes the one shown.
+- **Many lists:** nothing scrolls sideways, the page gets longer. Arrow left and right follow the order of the lists, also from the end of one row to the start of the next.
+- **Changed 01.01.2027**, after I used it on a wide screen: the lists used to scroll sideways in one row, and "Add list" could be cut in half.
 
 ### Moving cards
 
@@ -132,7 +133,7 @@ The numbers count active cards only, since those are the ones on screen. The lan
 | Card deleted | The board heading, as today |
 | List or board renamed | Its menu button |
 | List moved | Its menu button |
-| List deleted | "Add list" (the one in the heading row when it shows) |
+| List deleted | The next list's menu button, then the previous one's, then "Add list" |
 | Board deleted | "Add board" |
 | Signed in, or back from Settings | The boards page heading |
 
@@ -141,6 +142,7 @@ The numbers count active cards only, since those are the ones on screen. The lan
 A full page. Title, notes and checklist on the left, and a side rail on the right with list, due date, labels, "Mark as done" and "Edit card". Below 768 px the rail stacks under the title and above the notes, in the same order as in the HTML, so tab order and visual order match. Editing, label picking and undo work as they do today, with 44 px controls.
 
 - "Mark as done" is a button that always shows, and reads "Mark as not done" on a done card. The setting for done checkboxes then only covers the board.
+- From 1920 px the page is 84 rem wide and the rail 20 rem.
 - "Delete card" is the last thing in the rail. It shows in edit mode, or always with its setting, as today.
 
 ## Boards page
@@ -151,7 +153,7 @@ Changed 31.12.2026, from a rendered mockup: plain tiles looked empty.
 
 - **Picture:** each tile shows its board in miniature. Lists are columns, cards carry their label colors, and done cards are faded and last. It shows at most five lists and six cards per list. Behind it is a tint of the label color the picture uses most, or gray without labels. A board without lists says "No lists yet".
 - **Facts:** the number of lists and cards, and "Due 04.01.2027", the earliest due date on a card that isn't done. They are part of the button's name, because the picture is hidden from screen readers.
-- **Width:** the page uses the full window, and a wider one gets more tiles in a row. Below 768 px a tile is a row with the first three lists.
+- **Width:** the page uses the full window, and a wider one gets more tiles in a row. Too few tiles to fill it are centered. Below 768 px a tile is a row with the first three lists.
 - **Data:** `GET /api/boards` sends the counts, the date and the picture. It sends the length of a card's title and never the title, and no longer sends the owner's id. No new endpoint and no database change.
 
 ## Sign-in pages

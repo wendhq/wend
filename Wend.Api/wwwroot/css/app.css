@@ -3,6 +3,31 @@
    focus rings and base element styling. This file is layout only; the polish slice
    adopts design-system component classes. */
 
+/* ---- Wide screens --------------------------------------------------------- */
+
+/* Text, buttons and spacing grow with the window: 16 px up to about 1920 px wide, 20 px at 3440. In
+   percent, so the text size set in the browser still counts. */
+html { font-size: clamp(100%, 68.4% + 0.263vw, 125%); }
+
+/* What gets focus at the edge of the window scrolls in with its focus ring, or the box around it. */
+html { scroll-padding-block: var(--space-4); }
+
+/* The lists of a board and the tiles of the boards page share the width. --cells is how many there are,
+   set by the view, and --cell is the widest one should get. With too few to fill the window they are
+   centered. When 14rem or less would be left over they fill it instead, so the edges line up with the
+   header and don't just miss it. */
+@media (min-width: 768px) {
+  #app:has(.board-view, .boards-view) { max-width: none; }
+  .board-view,
+  .boards-view {
+    --cap: calc(var(--cells) * var(--cell));
+    margin-inline: auto;
+    max-inline-size: max(var(--cap), min(100%, (var(--cap) + 14rem - 100%) * 999));
+  }
+  .board-view { --cell: 28rem; }
+  .boards-view { --cell: 34rem; }
+}
+
 /* ---- Board --------------------------------------------------------------- */
 
 .board-view { display: flex; flex-direction: column; }
@@ -75,35 +100,27 @@
 .list-head .rename-form .input { min-inline-size: 0; }
 
 @media (min-width: 768px) {
-  /* The board uses the full window. Other screens keep the narrow column. */
-  #app:has(.board-view) { max-width: none; }
-
-  /* The lists scroll sideways here, never the page. position: relative keeps the visually hidden text
-     inside; without it that text widens the page. The padding leaves room for focus rings, which the
-     scroller would clip. */
-  .board-scroller {
-    position: relative;
-    overflow-x: auto;
-    margin: -4px;
-    padding: 4px 4px var(--space-3);
+  /* As many lists in a row as fit, and the rest on rows below. The gap between rows is bigger, so a row
+     reads as a row also when its lists differ in height. */
+  .list-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+    align-items: start;
+    gap: 2.5rem var(--space-4);
   }
-  .list-columns { flex-direction: row; align-items: flex-start; }
   .list-card,
-  .list-card.is-current { display: flex; flex: 1 0 16rem; max-inline-size: 24rem; }
+  .list-card.is-current { display: flex; }
   .list-switcher-row { display: none; }
 
   /* As wide as a list, so a new list lands where its form was. */
   .list-add {
     display: block;
-    flex: 1 0 16rem;
     min-inline-size: 0;
-    max-inline-size: 24rem;
     padding: var(--space-2);
     border: 1px dashed var(--control-border);
     border-radius: var(--radius-lg);
   }
   .list-add .add-button { inline-size: 100%; border-color: transparent; }
-  .list-add :is(.add-button, .add-form) { scroll-margin: var(--space-3); } /* its column's edge comes into view too */
 }
 
 /* ---- Checkboxes and radio buttons ---------------------------------------- */
@@ -231,14 +248,13 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 
 .boards-empty { max-inline-size: 60ch; text-wrap: balance; margin-block-end: var(--space-4); }
 
-/* auto-fill and not auto-fit, so two boards don't stretch across a wide screen. */
 .board-tiles {
   container-type: inline-size;
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: var(--space-3);
 }
 /* A row on a phone: picture, text, menu. From 768 px the picture is on top. The open button covers the
@@ -343,8 +359,6 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 .board-tile-add .add-form { margin-block: auto; }
 
 @media (min-width: 768px) {
-  /* A wide window gets more tiles in a row, not longer ones. */
-  #app:has(.board-tiles) { max-width: none; }
   .board-tiles { gap: var(--space-4); }
   .board-tile { grid-template: 10rem 1fr / 1fr auto; min-block-size: 14.75rem; }
   .board-open { grid-template-rows: subgrid; }
@@ -372,10 +386,14 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   .picture-line { block-size: 4px; }
 }
 
+@media (min-width: 1920px) {
+  .board-tile { grid-template-rows: 13rem 1fr; }
+}
+
 /* ---- Card screen --------------------------------------------------------- */
 
 /* One column on a phone, in page order: title, rail, notes and checklist. */
-.card-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.card-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5) var(--space-4); }
 .card-view > * { min-inline-size: 0; }
 .card-view .back-link { justify-self: start; margin-block-end: 0; }
 
@@ -397,23 +415,24 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 .card-rail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: 0.875rem;
+  gap: 1.25rem;
+  padding: 1.25rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-2);
 }
+.card-rail > * + * { border-block-start: 1px solid var(--border); padding-block-start: 1.25rem; }
 .rail-facts { display: flex; flex-direction: column; gap: var(--space-3); }
 .rail-facts dd { color: var(--text); overflow-wrap: anywhere; }
 /* Names of facts stand off from the facts. */
-.rail-label { color: var(--text-muted); font-family: inherit; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; line-height: 1.5; }
-.rail-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+.rail-label { margin-block-end: var(--space-1); color: var(--text-muted); font-family: inherit; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; line-height: 1.5; }
+.rail-actions { display: flex; flex-direction: column; gap: 0.625rem; }
 
-.card-main { display: flex; flex-direction: column; gap: var(--space-5); }
+.card-main { display: flex; flex-direction: column; gap: 3rem; }
 .card-section-heading { margin-block-end: var(--space-2); font-size: var(--text-lg); }
-.card-notes { white-space: pre-wrap; overflow-wrap: anywhere; } /* keeps the user's line breaks */
-.card-detail { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
-.card-field { display: flex; flex-direction: column; gap: var(--space-1); inline-size: 100%; }
+.card-notes { max-inline-size: 75ch; white-space: pre-wrap; overflow-wrap: anywhere; } /* keeps the user's line breaks */
+.card-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 1.25rem; }
+.card-field { display: flex; flex-direction: column; gap: var(--space-2); inline-size: 100%; }
 .card-field-name { font-size: var(--text-sm); font-weight: 600; }
 .card-detail [type="date"] { max-inline-size: 12rem; }
 .card-detail .textarea { min-block-size: 8rem; field-sizing: content; /* grows with the notes */ resize: vertical; }
@@ -434,7 +453,8 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 .label-form .card-field { margin-block-end: var(--space-2); }
 .swatch { min-block-size: var(--control-height); justify-content: center; }
 
-.checklist-section { display: flex; flex-direction: column; gap: var(--space-2); }
+.checklist-section { display: flex; flex-direction: column; gap: 0.875rem; }
+.checklist-section .done-strip { margin-block-start: var(--space-2); padding-block-start: 1.25rem; }
 .checklist-section .card-section-heading { margin-block-end: 0; }
 .checklist-count { color: var(--text-muted); font-weight: 400; }
 .checklist-row, .done-item-row { flex-wrap: wrap; }
@@ -444,7 +464,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 /* On a phone the buttons go under the input instead of squeezing it. */
 .checklist-row .rename-form { flex-basis: 12rem; }
 .item-actions { margin-inline: auto -0.75rem; }
-.item-form { display: flex; gap: var(--space-2); }
+.item-form { display: flex; gap: var(--space-2); margin-block-start: var(--space-2); }
 .item-form .input { flex: 1; min-inline-size: 0; }
 
 @media (min-width: 768px) {
@@ -458,11 +478,14 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   .card-rail { grid-area: rail; align-self: start; }
   .card-main { grid-area: main; }
 }
+@media (min-width: 1920px) {
+  #app:has(.card-view) { max-width: 84rem; }
+  .card-view { grid-template-columns: minmax(0, 1fr) 20rem; column-gap: 2.5rem; }
+}
 
 /* ---- "Add card" and "Add list" (js/add-form.js) --------------------------- */
 
 .add-form { display: flex; flex-direction: column; gap: var(--space-2); }
-.add-form .card-field { gap: var(--space-2); } /* room for the focus ring under the name */
 .list-card .add-button { inline-size: 100%; justify-content: flex-start; padding-inline-start: 0.75rem; border-color: transparent; color: var(--text-muted); }
 .list-card .add-button:hover { color: var(--text); }
 
@@ -584,7 +607,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 [data-theme="light"] .label-chip--slate { --chip: #475569; }
 
 /* Task-view labels section + non-modal picker. */
-.labels-attached { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+.labels-attached { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.875rem; }
 .labels-empty { font-size: var(--text-sm); color: var(--text-muted); }
 
 .label-picker { margin-top: var(--space-2); }

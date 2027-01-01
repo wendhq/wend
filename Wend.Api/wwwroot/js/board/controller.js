@@ -92,10 +92,15 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
     },
     delete: async (listId) => {
       if (!confirm("Delete this list?")) return;
+      const at = lists.findIndex((l) => l.id === listId);
+      const neighbor = lists[at + 1] ?? lists[at - 1];
       try {
         await model.remove(listId);
         announce("List deleted.");
-        view.focusAddList();
+        // Not "Add list" when there are others: it can be many rows down.
+        if (!neighbor) return view.focusAddList();
+        setSelectedListId(boardId, neighbor.id);
+        view.focusListMenu(neighbor.id);
       } catch (error) {
         await onSaveFailed(error, "Couldn't delete the list. Please try again.", () => { view.focusListMenu(listId); });
       }
