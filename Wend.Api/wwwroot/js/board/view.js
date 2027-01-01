@@ -276,6 +276,13 @@ export function createBoardView(root) {
     paint();
     focusListMenu(listId);
   }
+  // The save failed: the next redraw shows the form again, with the typed text. Not when Escape closed it.
+  function keepRename(listId) {
+    if (find(`[data-draft="rename-${listId}"]`)) ui.renamingId = listId;
+  }
+  function focusRename(listId) {
+    moveFocus(find(`[data-draft="rename-${listId}"]`)) || focusListMenu(listId);
+  }
 
   // ---- Events ----
 
@@ -299,7 +306,7 @@ export function createBoardView(root) {
       e.preventDefault();
       const text = e.target.elements.text.value.trim();
       if (!text) return;
-      ui.renamingId = null; // the next redraw, after the save or after a failure, shows the name again
+      ui.renamingId = null; // the redraw after the save shows the name again
       handlers.rename(Number(e.target.dataset.listId), text);
     });
 
@@ -344,7 +351,7 @@ export function createBoardView(root) {
 
   return {
     render, bindActions, showList, isListShown,
-    focusHeading, focusListHeading, focusListMenu, focusListDoneToggle,
+    focusHeading, focusListHeading, focusListMenu, focusListDoneToggle, keepRename, focusRename,
     focusAddList, focusAddCard, focusCard, focusCardMenu,
     beginMove, showCardAt, endMove: moveMode.stop, putCardBack: moveMode.putBack,
   };

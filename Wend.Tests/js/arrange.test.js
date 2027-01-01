@@ -18,7 +18,7 @@ function list(id, title, names) {
 }
 const ids = (l) => l.cards.map((card) => card.id).join("");
 
-// The server's own algorithm (EfCardRepository.MoveAsync), so a test shows where the card ends up.
+// The server's own algorithm (EfCardRepository.MoveCardAsync), so a test shows where the card ends up.
 function serverMove(lists, cardId, listId, position) {
   const card = lists.flatMap((l) => l.cards).find((c) => c.id === cardId);
   return lists.map((l) => {

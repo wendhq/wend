@@ -7,6 +7,7 @@ export function createCardModel(cardId) {
   let card = null; // null until the first load, so an empty card is never shown
   let newest = null; // the load that counts, when several are on their way
   let palette = [];
+  let lastSave = Promise.resolve(); // the newest save() of the card's own fields
   const subscribers = [];
   const notify = () => subscribers.forEach((fn) => fn(card, palette));
 
@@ -32,9 +33,19 @@ export function createCardModel(cardId) {
       newest = mine;
       return mine;
     },
-    // description keeps its first letter as typed: notes are prose, and prose is the writer's business.
-    async save({ title, description, dueDate }) {
-      await api(`/api/cards/${cardId}`, { method: "PUT", body: JSON.stringify({ title: capitaliseFirst(title), description, dueDate }) });
+    // changes holds any of title, description and dueDate. The API takes all three at once, so one save
+    // waits for the one before it and starts from what that one saved. Otherwise it would put old values
+    // back. description keeps its first letter as typed: notes are prose, and prose is the writer's business.
+    async save(changes) {
+      const put = async () => {
+        const { title, description, dueDate } = { ...card, ...changes };
+        const next = { title: capitaliseFirst(title), description, dueDate };
+        await api(`/api/cards/${cardId}`, { method: "PUT", body: JSON.stringify(next) });
+        card = { ...card, ...next }; // the next save starts here, also when the reload fails
+      };
+      const mine = lastSave.then(put, put); // also after one that failed
+      lastSave = mine;
+      await mine;
       await reloadAfterWrite(() => this.load());
     },
     async setDone(completed) {

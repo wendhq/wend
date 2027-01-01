@@ -70,14 +70,15 @@ export function createMoveMode(root, { showOnly }) {
   }
 
   // follow: also show the card's own list, which only matters on a small screen. A click elsewhere
-  // stays on the list it landed in, unless it landed on the card itself.
+  // stays where it landed, on its list and in the window, unless it landed on the card itself.
   function putBack(cardId, home, follow) {
     stop();
     const item = itemOf(cardId);
     const run = (scroll) => {
       if (!item?.isConnected) return; // the click redrew the board or left it
-      if (follow || item.contains(document.activeElement)) showOnly(home.listId);
-      place(cardId, home, scroll);
+      const withCard = follow || item.contains(document.activeElement);
+      if (withCard) showOnly(home.listId);
+      place(cardId, home, scroll && withCard);
     };
     if (follow) return run(true);
     waiting = run;

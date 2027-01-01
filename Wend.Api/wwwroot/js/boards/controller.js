@@ -22,7 +22,8 @@ export function createBoardsController(model, view, announce, { onOpen, onSaveFa
         announce("Board renamed.");
         view.focusBoardMenu(id);
       } catch (error) {
-        await onSaveFailed(error, "Couldn't rename the board. Please try again.", () => { view.focusBoardMenu(id); });
+        if (!error?.reload) view.keepRename(id);
+        await onSaveFailed(error, "Couldn't rename the board. Please try again.", () => { view.focusRename(id); });
       }
     },
     delete: async (id) => {

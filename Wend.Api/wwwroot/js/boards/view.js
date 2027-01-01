@@ -100,6 +100,15 @@ export function createBoardsView(root) {
     paint();
     focusBoardMenu(id);
   }
+  // The save failed: the next redraw shows the form again, with the typed text. Not when Escape closed it.
+  function keepRename(id) {
+    if (root.querySelector(`[data-draft="rename-${id}"]`)) ui.renamingId = id;
+  }
+  function focusRename(id) {
+    const input = root.querySelector(`[data-draft="rename-${id}"]`);
+    if (input) focusOn(`[data-draft="rename-${id}"]`);
+    else focusBoardMenu(id);
+  }
 
   // ---- Events ----
 
@@ -112,7 +121,7 @@ export function createBoardsView(root) {
       e.preventDefault();
       const text = e.target.elements.text.value.trim();
       if (!text) return;
-      ui.renamingId = null; // the next redraw, after the save or after a failure, shows the name again
+      ui.renamingId = null; // the redraw after the save shows the name again
       handlers.rename(Number(e.target.dataset.id), text);
     });
 
@@ -132,5 +141,5 @@ export function createBoardsView(root) {
     });
   }
 
-  return { render, bindActions, focusHeading, focusOpen, focusBoardMenu, focusAddBoard };
+  return { render, bindActions, focusHeading, focusOpen, focusBoardMenu, focusAddBoard, keepRename, focusRename };
 }

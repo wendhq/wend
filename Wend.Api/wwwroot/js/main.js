@@ -83,7 +83,8 @@ let screen = 0;
 let editor = null; // the card screen's view while it is open: it can hold notes that aren't saved
 let boardOnScreen = null; // its id, on the board screen only
 // refresh({ boardId, cardId }, focusCard) reloads the screen if it shows that board or card. Each screen
-// with board data sets its own. It is for changes that land after the user has moved on.
+// with board data sets its own. It is for changes that land after the user has moved on. An id that is
+// left out means any of them can have changed.
 let refresh = () => {};
 function mount(build) {
   const mine = ++screen;
@@ -209,7 +210,7 @@ function showOverview(focusBoardId, focusHeading = false) {
       },
     });
     createBoardsController(model, view, announce, { onOpen: showBoard, onSaveFailed: loader.saveFailed });
-    model.subscribe(() => { if (isCurrent()) setTitle("Boards"); });
+    followSaves(model, isCurrent, {}, () => setTitle("Boards"));
     refresh = () => loader.refresh();
     loader.load();
   });
@@ -239,7 +240,7 @@ function showBoard(boardId, focusCardId) {
     followSaves(model, isCurrent, { boardId }, (board) => setTitle(board.title));
     boardOnScreen = boardId;
     refresh = (changed, focusCard) => {
-      if (changed.boardId === boardId) return loader.refresh(() => { if (focusCard) view.focusCard(changed.cardId); });
+      if ((changed.boardId ?? boardId) === boardId) return loader.refresh(() => { if (focusCard) view.focusCard(changed.cardId); });
     };
     loader.load();
   });
@@ -306,7 +307,9 @@ function showCard(cardId, boardId, focusItemId) {
       onSaveFailed: loader.saveFailed,
     });
     followSaves(model, isCurrent, { boardId, cardId }, (card) => setTitle(card.title));
-    refresh = (changed) => { if (changed.cardId === cardId) return loader.refresh(); };
+    refresh = (changed) => {
+      if (changed.boardId === boardId && (changed.cardId ?? cardId) === cardId) return loader.refresh();
+    };
     loader.load();
   });
 }
@@ -361,6 +364,7 @@ function undoFailed(error, what, offerAgain) {
     offerAgain();
     if (document.activeElement === document.body) [...document.querySelectorAll(".toast-action")].at(-1).focus(); // the newest
   }
+  if (gone && document.activeElement === document.body) focusScreenHeading(); // no Undo to go back to
   reportSaveFailure(error, gone
     ? `Couldn't restore the ${what}. It no longer exists.`
     : `Couldn't restore the ${what}. Please try again.`);

@@ -26,10 +26,9 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
 
     view.bindActions({
         back: () => onBack?.(),
-        save: async ({title, description, dueDate}) => {
-            if (!title) return;
+        save: async ({description, dueDate}) => {
             try {
-                await model.save({title, description, dueDate});
+                await model.save({description, dueDate});
                 announce("Card saved.");
                 view.focusSaveNotes();
                 return true;
@@ -93,7 +92,8 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 announce("Item renamed.");
                 view.focusRenameTrigger(id);
             } catch (error) {
-                await onSaveFailed(error, "Couldn't rename the item. Please try again.", () => view.focusRenameTrigger(id));
+                if (!error?.reload) view.keepRename(id);
+                await onSaveFailed(error, "Couldn't rename the item. Please try again.", () => { view.focusRename(id); });
             }
         },
         toggleEditMode: () => {
@@ -102,11 +102,12 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
         },
         saveTitle: async (text) => {
             try {
-                await model.save({ title: text, description: current.description, dueDate: current.dueDate });
+                await model.save({ title: text });
                 announce("Card renamed.");
                 view.focusTitleTrigger();
             } catch (error) {
-                await onSaveFailed(error, "Couldn't rename the card. Please try again.", view.focusTitleTrigger);
+                if (!error?.reload) view.keepRename("title");
+                await onSaveFailed(error, "Couldn't rename the card. Please try again.", () => { view.focusRename("title"); });
             }
         },
         moveItemUp: (id) => moveItem(id, -1, "item-up"),

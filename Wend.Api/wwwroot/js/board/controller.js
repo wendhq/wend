@@ -2,6 +2,7 @@ import { setSelectedListId } from "../prefs.js";
 import { activeCards, placeOf, stepPlace, withCardAt, serverPosition, moveText } from "./arrange.js";
 
 const CARD_GONE = "Couldn't move the card. It no longer exists.";
+const CARD_DONE = "Couldn't move the card. It is marked as done.";
 const STILL_SAVING = "Still saving the last move. Try again in a moment.";
 
 // Wires the board view to the model: announces results, places focus, confirms list deletes and sends
@@ -29,11 +30,11 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
   function resumeMove() {
     const home = placeOf(lists, mode.cardId);
     if (!home) {
-      const { listId } = mode.home;
+      const { cardId, home: { listId } } = mode;
       mode = null;
       view.endMove();
       view.focusListHeading(listId);
-      announce(CARD_GONE);
+      announce(listOf(cardId) ? CARD_DONE : CARD_GONE);
       return;
     }
     const target = lists.find((l) => l.id === mode.place.listId);
@@ -89,7 +90,8 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
         announce("List renamed.");
         view.focusListMenu(listId);
       } catch (error) {
-        await onSaveFailed(error, "Couldn't rename the list. Please try again.", () => { view.focusListMenu(listId); });
+        if (!error?.reload) view.keepRename(listId);
+        await onSaveFailed(error, "Couldn't rename the list. Please try again.", () => { view.focusRename(listId); });
       }
     },
     delete: async (listId) => {

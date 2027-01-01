@@ -139,8 +139,22 @@ export function createCardView(root) {
     const id = ui.renamingId;
     ui.renamingId = null;
     paint();
+    focusRenamed(id);
+  }
+  function focusRenamed(id) {
     if (id === "title") focusTitleTrigger();
     else focusRenameTrigger(id);
+  }
+  // The save failed: the next redraw shows the form again, with the typed text. Not when Escape closed it.
+  // id is an item id or "title".
+  const renameInput = (id) => `[data-draft="${id === "title" ? id : `item-${id}`}"]`;
+  function keepRename(id) {
+    if (root.querySelector(renameInput(id))) ui.renamingId = id;
+  }
+  function focusRename(id) {
+    if (root.querySelector(renameInput(id))) return focusOn(renameInput(id));
+    if (ui.renamingId === id) ui.renamingId = null; // the item is gone, and its form with it
+    focusRenamed(id);
   }
   // Answers the new state, for the announcement.
   function toggleEditMode() {
@@ -191,7 +205,7 @@ export function createCardView(root) {
           const notes = elements.description.value;
           const due = elements.dueDate.value;
           return once(action, async () => {
-            if (!(await h.save({ title: lastCard.title, description: notes, dueDate: due || null }))) return;
+            if (!(await h.save({ description: notes, dueDate: due || null }))) return;
             settleDraft(root, "notes", notes); // the server trims them
             settleDraft(root, "due", due);
           });
@@ -223,7 +237,7 @@ export function createCardView(root) {
         case "save-item-rename":
         case "save-title":
           if (!text) return;
-          ui.renamingId = null; // the next redraw, after the save or after a failure, shows the name again
+          ui.renamingId = null; // the redraw after the save shows the name again
           return action === "save-title" ? h.saveTitle(text) : h.renameItem(Number(itemId), text);
       }
     });
@@ -276,7 +290,7 @@ export function createCardView(root) {
   return {
     render, bindActions, toggleEditMode,
     focusHeading, focusTitleTrigger, focusDoneToggle, focusEditToggle, focusSaveNotes,
-    hasUnsavedChanges, confirmDiscard, openPicker,
+    hasUnsavedChanges, confirmDiscard, openPicker, keepRename, focusRename,
     focusPickerTrigger, focusPicker, focusToggle,
     focusAddInput, focusDoneStripToggle, focusRenameTrigger, focusItem, focusItemAction,
   };
