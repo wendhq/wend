@@ -144,8 +144,16 @@ A full page. Title, notes and checklist on the left, and a side rail on the righ
 
 - "Mark as done" is a button that always shows, and reads "Mark as not done" on a done card. The setting for done checkboxes then only covers the board.
 - Checking the last checklist item marks the card as done in the same save, and a toast offers Undo. Undo only takes the card out of Done, the items stay checked. Unchecking an item takes the card out of Done, also when it was marked by hand. Cards that had every item checked before this stay as they are.
-- From 1920 px the page is 84 rem wide and the rail 20 rem.
+- "Add an item" stands above the checklist items, so it stays in the same place as the list grows.
+- The title, notes and checklist are 56 rem wide together with the rail, and 80 rem from 1920 px, where the rail is 20 rem.
 - "Delete card" is the last thing in the rail. It shows in edit mode, or always with its setting, as today.
+
+## Back button, Settings and Account
+
+Added 01.01.2027 after a look at the finished screens.
+
+- **Back button:** from 768 px it stands to the left of the title on every screen that has one, centered on the title. On the card screen from 1024 px, and on Settings and Account, it stands alone on the far left and the rest starts to the right of it. On the board the lists keep the full width, so "Add list" stays on the first row. On a phone it stays above the title, with more air.
+- **Settings and Account:** 36 rem wide, with a line and more space between the parts. Hints stand under the text they explain.
 
 ## Boards page
 

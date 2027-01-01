@@ -16,13 +16,13 @@ export function renderChecklist(card, ui) {
   return `
     <section class="checklist-section" aria-label="Checklist">
       <h2 class="card-section-heading checklist-title">Checklist${total ? `<span class="checklist-count">, ${done.length} of ${total}</span>` : ""}</h2>${progress}
-      <ul class="checklist-items">${unchecked.map((item, i) => row(item, i, unchecked.length, ui)).join("")}</ul>
-      ${done.length ? doneStrip(done, ui) : ""}
       <form class="item-form" data-action="add-item">
         <input class="input" name="text" data-draft="new-item" aria-label="Add a checklist item"
           placeholder="Add an item" maxlength="200" autocomplete="off" required />
         <button type="submit" class="btn btn-secondary">Add</button>
       </form>
+      <ul class="checklist-items">${unchecked.map((item, i) => row(item, i, unchecked.length, ui)).join("")}</ul>
+      ${done.length ? doneStrip(done, ui) : ""}
     </section>`;
 }
 

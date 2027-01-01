@@ -32,7 +32,34 @@ html { scroll-padding-block: var(--space-4); }
 
 .board-view { display: flex; flex-direction: column; }
 
-.back-link { align-self: flex-start; margin-block-end: var(--space-4); }
+/* Above the title on a phone. From 768 px it stands to the left of the title, with the two centered on
+   each other. --gutter is the column on the far left where the button stands alone: as wide as the
+   button, or wider when the page is centered. */
+.back-link { align-self: flex-start; justify-self: start; margin-block-end: var(--space-5); }
+.settings-view,
+.account-view { display: grid; grid-template-columns: minmax(0, 1fr); }
+
+@media (min-width: 768px) {
+  #app:has(.card-view, .settings-view, .account-view) { max-width: none; }
+  .board-view,
+  .card-view,
+  .settings-view,
+  .account-view { --gutter: minmax(max-content, 1fr); display: grid; }
+  .back-link {
+    grid-area: 1 / 1;
+    margin-block: calc((var(--control-height) - var(--button-height)) / 2) 0;
+    margin-inline-end: var(--space-5);
+  }
+
+  /* The lists keep the full width, so as many as possible fit in a row. */
+  .board-view { grid-template-columns: max-content minmax(0, 1fr); }
+  .board-view > :not(.back-link, .board-top) { grid-column: 1 / -1; }
+
+  .settings-view,
+  .account-view { grid-template-columns: var(--gutter) minmax(0, 36rem) minmax(0, 1fr); }
+  .settings-view > :not(.back-link),
+  .account-view > :not(.back-link) { grid-column: 2; }
+}
 
 /* The name, and "Add list" on small screens. Its open form takes the row under the name. */
 .board-top {
@@ -41,7 +68,7 @@ html { scroll-padding-block: var(--space-4); }
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-block-end: var(--space-4);
+  margin-block-end: var(--space-5);
 }
 .board-heading {
   flex: 1 1 9rem;
@@ -395,7 +422,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 /* One column on a phone, in page order: title, rail, notes and checklist. */
 .card-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5) var(--space-4); }
 .card-view > * { min-inline-size: 0; }
-.card-view .back-link { justify-self: start; margin-block-end: 0; }
+.card-view .back-link { margin-block-end: 0; }
 
 .card-heading { overflow-wrap: anywhere; }
 .rename-trigger {
@@ -408,6 +435,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   text-align: start;
   overflow-wrap: anywhere;
 }
+.card-heading .rename-trigger { padding-block: calc((var(--control-height) - 1lh) / 2); } /* first line level with the back button */
 .rename-form { flex: 1; min-inline-size: 0; display: flex; gap: var(--space-2); }
 .rename-form .input { flex: 1; min-inline-size: 0; }
 .card-top .rename-form { margin-block-start: var(--space-2); }
@@ -468,19 +496,18 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 .item-form .input { flex: 1; min-inline-size: 0; }
 
 @media (min-width: 768px) {
-  #app:has(.card-view) { max-width: 60rem; }
-  .card-view {
-    grid-template: "back back" auto "title rail" auto "main rail" 1fr / minmax(0, 1fr) 15rem;
-    column-gap: var(--space-5);
-  }
-  .card-view .back-link { grid-area: back; }
-  .card-top { grid-area: title; }
-  .card-rail { grid-area: rail; align-self: start; }
-  .card-main { grid-area: main; }
+  .card-view { grid-template: auto 1fr / max-content minmax(0, 1fr) 16.5rem; column-gap: 0; } /* the rail's column holds its margin too */
+  .card-top { grid-area: 1 / 2; }
+  .card-main { grid-area: 2 / 1 / auto / span 2; }
+  .card-rail { grid-area: 1 / 3 / span 2; align-self: start; margin-inline-start: var(--space-5); }
+}
+@media (min-width: 1024px) {
+  .card-view { grid-template-columns: var(--gutter) minmax(0, 39.5rem) 16.5rem minmax(0, 1fr); }
+  .card-main { grid-area: 2 / 2; }
 }
 @media (min-width: 1920px) {
-  #app:has(.card-view) { max-width: 84rem; }
-  .card-view { grid-template-columns: minmax(0, 1fr) 20rem; column-gap: 2.5rem; }
+  .card-view { grid-template-columns: var(--gutter) minmax(0, 57.5rem) 22.5rem minmax(0, 1fr); }
+  .card-rail { margin-inline-start: 2.5rem; }
 }
 
 /* ---- "Add card" and "Add list" (js/add-form.js) --------------------------- */
@@ -499,12 +526,12 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   gap: 0.5rem;
 }
 
-/* Settings screen. */
-.settings-view { display: flex; flex-direction: column; }
-.settings-heading { margin: 0 0 1rem; font-size: 1.25rem; }
+/* Settings screen. Each setting is a block with a line above it. */
+.settings-heading { margin-block-end: var(--space-5); }
+.setting { padding-block: var(--space-5); border-block-start: 1px solid var(--border); }
 .setting-row {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-3);
   align-items: center;
   min-height: 44px; /* touch target */
 }
@@ -513,10 +540,12 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 .setting-label { flex: 1; }
 .setting-select { width: auto; min-width: 8rem; }
 .setting-hint {
-  opacity: 0.7;
+  max-inline-size: 60ch;
+  margin-block-start: var(--space-1);
+  color: var(--text-muted);
   font-size: 0.9rem;
-  margin: 0.25rem 0 1rem;
 }
+label.setting-row + .setting-hint { padding-inline-start: calc(1.5rem + var(--space-3)); } /* under the text, not the box */
 
 /* The auto end-margin takes the free space, so the chrome controls stay grouped at the end of the
    bar. A link and not a heading: each screen has its own h1. */
@@ -856,7 +885,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
     border: 1px solid var(--control-border);
     border-start-start-radius: 0.875rem;
     border-start-end-radius: 0.875rem;
-    background: var(--picture) top / 100% auto no-repeat;
+    background: var(--picture) top / 100% auto no-repeat var(--page-bg);
     box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
   }
   [data-theme="light"] .auth-board-landing { --picture: url("/img/landing-small-light.webp"); }
@@ -880,21 +909,8 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 
 /* Account screen. Reuses .auth-form for both forms: same shape, and a second copy of that
    spacing would be a second source of truth. Only the outer layout and the section rule are new. */
-.account-view {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-}
-
-/* The shared .back-link carries margin-bottom: 1rem, which suits screens with no flex gap. Here the
-   container's gap already supplies the 1rem, so the margin would double it to 2rem. */
-.account-view .back-link {
-  margin-bottom: 0;
-}
-
 .account-address {
-  margin: 0;
+  margin-block-start: var(--space-2);
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
@@ -914,19 +930,13 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding-block-start: var(--space-4);
+  margin-block-start: var(--space-6);
+  padding-block-start: var(--space-6);
   border-block-start: 1px solid var(--border);
 }
 
 .account-section-heading {
   margin: 0;
-}
-
-@media (min-width: 768px) {
-  .account-view {
-    max-width: 32rem;
-    margin-inline: auto;
-  }
 }
 
 /* ---- The "more actions" menu (js/menu.js) -------------------------------- */
@@ -1007,7 +1017,10 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 .account-heading,
 .boards-heading,
 .card-heading,
+.settings-heading,
 .load-error-heading { font-size: var(--text-2xl); }
+.settings-heading,
+.account-heading { padding-block: calc((var(--control-height) - 1lh) / 2); } /* level with the button beside it */
 .boards-heading { margin-block-end: var(--space-4); }
 .account-section-heading { font-size: var(--text-xl); }
 
