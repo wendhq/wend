@@ -52,7 +52,7 @@ A new `js/landing/` with model, view and controller, like every other feature.
 
 1. **Header:** wordmark and "Sign in", a link to `/login`.
 2. **Hero, centered:** "A kanban board you can run from the keyboard", one sentence, then "Try the board" and "View the code". "Try the board" scrolls to the playable board and focuses the outlined card. It becomes "Try the demo" when a demo is hosted.
-3. **Playable board:** three lists with one outlined card, side by side at every width, as in the approved mockup. Arrow keys move the card, and four arrow buttons below do the same. The line "What a screen reader hears" shows the exact text sent to the live region. The line itself is plain text, so nothing is read twice.
+3. **Playable board:** three lists with one outlined card, side by side at every width, as in the approved mockup. Arrow keys move the card, and four arrow buttons below do the same. The arrow keys also work while focus is on one of those buttons. The line "What a screen reader hears" shows the exact text sent to the live region. The line itself is plain text, so nothing is read twice.
 4. **Picture:** a real screenshot of the finished board, with a phone screenshot over its lower right corner. The phone never covers a card. Below 640 px only the phone picture shows, and only that one is downloaded.
 5. **Four facts:** no mouse needed, every change is read out, undo for deleted cards, MIT license and no tracking.
 6. **Footer:** who built it (the same two names as the README and the license), the code, the license. Privacy policy and terms get their links here when they exist, which is a launch gate already.

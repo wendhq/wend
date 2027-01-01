@@ -123,7 +123,9 @@ export function createLandingView(root) {
     root.addEventListener("keydown", (e) => {
       const direction = ARROWS[e.key];
       // Alt and an arrow is the browser's own Back, so only plain arrows count.
-      if (!direction || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target !== yours()) return;
+      if (!direction || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      // The buttons show arrows, so the arrow keys work on them too.
+      if (e.target !== yours() && !e.target.closest(".landing-keys")) return;
       e.preventDefault();
       handlers.step(direction);
     });
