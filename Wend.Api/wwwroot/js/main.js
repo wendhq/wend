@@ -308,7 +308,7 @@ function showCard(cardId, boardId, focusItemId) {
     });
     followSaves(model, isCurrent, { boardId, cardId }, (card) => setTitle(card.title));
     refresh = (changed) => {
-      if (changed.boardId === boardId && (changed.cardId ?? cardId) === cardId) return loader.refresh();
+      if ((changed.boardId ?? boardId) === boardId && (changed.cardId ?? cardId) === cardId) return loader.refresh();
     };
     loader.load();
   });

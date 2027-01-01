@@ -84,13 +84,12 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 await onSaveFailed(error, "Couldn't update the item. Please try again.", () => view.focusItem(id));
             }
         },
-        renameItem: async (id, text) => {
+        renameItem: async (id, typed) => {
             try {
-                await model.renameItem(id, text);
+                await model.renameItem(id, typed.trim(), () => view.closeRename(id, typed));
                 announce("Item renamed.");
                 view.focusRenameTrigger(id);
             } catch (error) {
-                if (!error?.reload) view.keepRename(id);
                 await onSaveFailed(error, "Couldn't rename the item. Please try again.", () => { view.focusRename(id); });
             }
         },
@@ -98,13 +97,12 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
             const on = view.toggleEditMode();
             announce(on ? "Edit mode on." : "Edit mode off.");
         },
-        saveTitle: async (text) => {
+        saveTitle: async (typed) => {
             try {
-                await model.save({ title: text });
+                await model.save({ title: typed.trim() }, () => view.closeRename("title", typed));
                 announce("Card renamed.");
                 view.focusTitleTrigger();
             } catch (error) {
-                if (!error?.reload) view.keepRename("title");
                 await onSaveFailed(error, "Couldn't rename the card. Please try again.", () => { view.focusRename("title"); });
             }
         },

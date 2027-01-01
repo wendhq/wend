@@ -65,3 +65,18 @@ test("a saved change is kept by the next save, also when the reload after it fai
   await title;
   assert.equal(server.card.description, "New");
 });
+
+test("onSaved runs after the save and before the reload, and not after a failed save", async (t) => {
+  const { server, model } = await loaded(t);
+  const heard = [];
+  model.subscribe((card) => heard.push(card.title));
+  const failed = assert.rejects(model.save({ title: "Voyage" }, () => heard.push("saved")), { status: 500 });
+  await settle();
+  server.puts[0].answer(500);
+  await failed;
+  const title = model.save({ title: "Voyage" }, () => heard.push("saved"));
+  await settle();
+  server.puts[1].answer(204);
+  await title;
+  assert.deepEqual(heard, ["Trip", "saved", "Voyage"]);
+});

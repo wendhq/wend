@@ -74,6 +74,17 @@ export function focusAddForm(root, key) {
   (slot.form.hidden ? slot.button : slot.input).focus();
 }
 
+// One save at a time per key. A second try during the save does nothing. The button isn't disabled for
+// that: it would drop its focus.
+export function oneAtATime() {
+  const saving = new Set();
+  return async (key, save) => {
+    if (saving.has(key)) return;
+    saving.add(key);
+    try { await save(); } finally { saving.delete(key); }
+  };
+}
+
 // onAdd(form, title) does the save and answers true when it went through, also if the reload after it failed.
 export function bindAddForms(root, onAdd) {
   const keyOf = (el) => el.closest("[data-add-key]")?.dataset.addKey;

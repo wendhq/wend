@@ -1,7 +1,7 @@
 import { escapeHtml } from "../escape.js";
 import { formatDate } from "../text.js";
 import { getPrefs } from "../prefs.js";
-import { isTyping, takeDrafts, putDrafts, settleDraft, unsavedDrafts } from "../add-form.js";
+import { isTyping, oneAtATime, takeDrafts, putDrafts, settleDraft, unsavedDrafts } from "../add-form.js";
 import { renderLabels } from "./labels.js";
 import { renderChecklist } from "./checklist.js";
 
@@ -134,8 +134,7 @@ export function createCardView(root) {
     paint();
     root.querySelector(".rename-form input")?.select();
   }
-  function cancelRename() {
-    const id = ui.renamingId;
+  function cancelRename(id) {
     ui.renamingId = null;
     paint();
     focusRenamed(id);
@@ -144,12 +143,16 @@ export function createCardView(root) {
     if (id === "title") focusTitleTrigger();
     else focusRenameTrigger(id);
   }
-  // The save failed: the next redraw shows the form again, with the typed text. Not when Escape closed it.
   // id is an item id or "title".
   const renameInput = (id) => `[data-draft="${id === "title" ? id : `item-${id}`}"]`;
-  function keepRename(id) {
-    if (root.querySelector(renameInput(id))) ui.renamingId = id;
+  // The form stays until its name is saved, so a redraw or a failed save keeps the typed text. Call this
+  // between the save and the reload, and the redraw shows the name again. typed is what was sent: text
+  // typed after that keeps the form open.
+  function closeRename(id, typed) {
+    const input = root.querySelector(renameInput(id));
+    if (ui.renamingId === id && (!input || input.value === typed)) ui.renamingId = null;
   }
+  // After a failed save. Without the form, Escape closed it.
   function focusRename(id) {
     if (root.querySelector(renameInput(id))) return focusOn(renameInput(id));
     if (ui.renamingId === id) ui.renamingId = null; // the item is gone, and its form with it
@@ -182,13 +185,7 @@ export function createCardView(root) {
 
   function bindActions(handlers) {
     const h = handlers;
-    const saving = new Set();
-    // One save at a time per form. The button isn't disabled for that: it would drop its focus.
-    async function once(action, save) {
-      if (saving.has(action)) return;
-      saving.add(action);
-      try { await save(); } finally { saving.delete(action); }
-    }
+    const once = oneAtATime();
 
     function leaveOrEnterEditMode() {
       if (confirmDiscard()) h.toggleEditMode();
@@ -234,10 +231,11 @@ export function createCardView(root) {
           });
         }
         case "save-item-rename":
-        case "save-title":
+        case "save-title": {
+          const typed = elements.text.value;
           if (!text) return;
-          ui.renamingId = null; // the redraw after the save shows the name again
-          return action === "save-title" ? h.saveTitle(text) : h.renameItem(Number(itemId), text);
+          return once(`rename-${itemId ?? "title"}`, () => (itemId ? h.renameItem(Number(itemId), typed) : h.saveTitle(typed)));
+        }
       }
     });
 
@@ -253,7 +251,8 @@ export function createCardView(root) {
     // The innermost open thing closes, and only that one. This screen has no menu.
     root.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
-      if (ui.renamingId !== null) cancelRename();
+      const form = root.querySelector(".rename-form"); // also while its name is being saved
+      if (form) cancelRename(form.dataset.itemId ? Number(form.dataset.itemId) : "title");
       else if (ui.pickerOpen) setPicker(false);
       else if (ui.editMode) leaveOrEnterEditMode();
     });
@@ -289,7 +288,7 @@ export function createCardView(root) {
   return {
     render, bindActions, toggleEditMode,
     focusHeading, focusTitleTrigger, focusDoneToggle, focusSaveNotes,
-    confirmDiscard, openPicker, keepRename, focusRename,
+    confirmDiscard, openPicker, closeRename, focusRename,
     focusPicker, focusToggle,
     focusAddInput, focusDoneStripToggle, focusRenameTrigger, focusItem, focusItemAction,
   };

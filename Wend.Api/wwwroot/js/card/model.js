@@ -26,7 +26,8 @@ export function createCardModel(cardId, boardId) {
     // changes holds any of title, description and dueDate. The API takes all three at once, so one save
     // waits for the one before it and starts from what that one saved. Otherwise it would put old values
     // back. description keeps its first letter as typed: notes are prose, and prose is the writer's business.
-    async save(changes) {
+    // onSaved() runs before the reload, also in renameItem().
+    async save(changes, onSaved) {
       const put = async () => {
         const { title, description, dueDate } = { ...card, ...changes };
         const next = { title: capitaliseFirst(title), description, dueDate };
@@ -36,6 +37,7 @@ export function createCardModel(cardId, boardId) {
       const mine = lastSave.then(put, put); // also after one that failed
       lastSave = mine;
       await mine;
+      onSaved?.();
       await reloadAfterWrite(() => this.load());
     },
     async setDone(completed) {
@@ -50,8 +52,9 @@ export function createCardModel(cardId, boardId) {
       await api(`/api/checklist-items/${id}/check`, { method: "PUT", body: JSON.stringify({ checked }) });
       await reloadAfterWrite(() => this.load());
     },
-    async renameItem(id, text) {
+    async renameItem(id, text, onSaved) {
       await api(`/api/checklist-items/${id}`, { method: "PUT", body: JSON.stringify({ text: capitaliseFirst(text) }) });
+      onSaved?.();
       await reloadAfterWrite(() => this.load());
     },
     async moveItem(id, position) {

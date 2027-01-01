@@ -3,7 +3,7 @@ import { formatDate } from "../text.js";
 import { icon } from "/design-system/components/icons.js";
 import { pictureTint, lineWidth, countFacts, openName } from "./picture.js";
 import { renderMenu, bindMenus, isMenuOpen } from "../menu.js";
-import { renderAddForm, bindAddForms, focusAddForm, isTyping, takeDrafts, putDrafts } from "../add-form.js";
+import { renderAddForm, bindAddForms, focusAddForm, isTyping, oneAtATime, takeDrafts, putDrafts } from "../add-form.js";
 
 // The boards page: a tile per board, with the board in miniature, and "Add board" as the last tile.
 // No fetch, no logic. Holds only which board is being renamed.
@@ -93,16 +93,19 @@ export function createBoardsView(root) {
     paint();
     root.querySelector(`[data-draft="rename-${id}"]`)?.select();
   }
-  function cancelRename() {
-    const id = ui.renamingId;
+  function cancelRename(id) {
     ui.renamingId = null;
     paint();
     focusBoardMenu(id);
   }
-  // The save failed: the next redraw shows the form again, with the typed text. Not when Escape closed it.
-  function keepRename(id) {
-    if (root.querySelector(`[data-draft="rename-${id}"]`)) ui.renamingId = id;
+  // The form stays until its name is saved, so a redraw or a failed save keeps the typed text. Call this
+  // between the save and the reload, and the redraw shows the name again. typed is what was sent: text
+  // typed after that keeps the form open.
+  function closeRename(id, typed) {
+    const input = root.querySelector(`[data-draft="rename-${id}"]`);
+    if (ui.renamingId === id && (!input || input.value === typed)) ui.renamingId = null;
   }
+  // After a failed save. Without the form, Escape closed it.
   function focusRename(id) {
     const input = root.querySelector(`[data-draft="rename-${id}"]`);
     if (input) focusOn(`[data-draft="rename-${id}"]`);
@@ -112,16 +115,16 @@ export function createBoardsView(root) {
   // ---- Events ----
 
   function bindActions(handlers) {
+    const once = oneAtATime();
     bindMenus(root);
     bindAddForms(root, (form, title) => handlers.create(title));
 
     root.addEventListener("submit", (e) => {
       if (e.target.dataset.action !== "save-rename") return;
       e.preventDefault();
-      const text = e.target.elements.text.value.trim();
-      if (!text) return;
-      ui.renamingId = null; // the redraw after the save shows the name again
-      handlers.rename(Number(e.target.dataset.id), text);
+      const typed = e.target.elements.text.value;
+      const id = Number(e.target.dataset.id);
+      if (typed.trim()) once(id, () => handlers.rename(id, typed));
     });
 
     root.addEventListener("click", (e) => {
@@ -136,9 +139,10 @@ export function createBoardsView(root) {
 
     root.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || isMenuOpen()) return; // the browser closes the menu by itself
-      if (e.target.closest(".rename-form")) cancelRename();
+      const form = e.target.closest(".rename-form");
+      if (form) cancelRename(Number(form.dataset.id));
     });
   }
 
-  return { render, bindActions, focusHeading, focusOpen, focusBoardMenu, focusAddBoard, keepRename, focusRename };
+  return { render, bindActions, focusHeading, focusOpen, focusBoardMenu, focusAddBoard, closeRename, focusRename };
 }

@@ -15,13 +15,12 @@ export function createBoardsController(model, view, announce, { onOpen, onSaveFa
         return onSaveFailed(error, "Couldn't add the board. Please try again.");
       }
     },
-    rename: async (id, text) => {
+    rename: async (id, typed) => {
       try {
-        await model.rename(id, text);
+        await model.rename(id, typed.trim(), () => view.closeRename(id, typed));
         announce("Board renamed.");
         view.focusBoardMenu(id);
       } catch (error) {
-        if (!error?.reload) view.keepRename(id);
         await onSaveFailed(error, "Couldn't rename the board. Please try again.", () => { view.focusRename(id); });
       }
     },

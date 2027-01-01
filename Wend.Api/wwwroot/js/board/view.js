@@ -3,7 +3,7 @@ import { formatDate } from "../text.js";
 import { getPrefs, getSelectedListId } from "../prefs.js";
 import { icon } from "/design-system/components/icons.js";
 import { renderMenu, bindMenus, isMenuOpen } from "../menu.js";
-import { renderAddForm, bindAddForms, focusAddForm, isTyping, takeDrafts, putDrafts } from "../add-form.js";
+import { renderAddForm, bindAddForms, focusAddForm, isTyping, oneAtATime, takeDrafts, putDrafts } from "../add-form.js";
 import { activeCards, placeOf } from "./arrange.js";
 import { createMoveMode } from "./move-mode.js";
 import { bindDrag } from "./drag.js";
@@ -218,9 +218,9 @@ export function createBoardView(root) {
   function focusListMenu(listId) { focusInList(`[popovertarget="menu-list-${listId}"]`); }
   function focusCard(cardId) { focusInList(`.card-chip[data-card-id="${cardId}"]`); }
   function focusCardMenu(cardId) { focusInList(`[popovertarget="menu-card-${cardId}"]`); }
-  function focusListDoneToggle(listId) {
-    moveFocus(find(`.list-card[data-list-id="${listId}"] .done-toggle`)) || focusHeading();
-  }
+  function focusListDoneToggle(listId) { focusInList(`.list-card[data-list-id="${listId}"] .done-toggle`); }
+  // Only on screen below 768 px.
+  function focusSwitcher() { moveFocus(find(".list-switcher")) || focusHeading(); }
   function focusAddList() { if (!moveMode.isMoving()) focusAddForm(root, "list"); }
   function focusAddCard(listId) { if (!moveMode.isMoving()) focusAddForm(root, `card-${listId}`); }
 
@@ -229,13 +229,16 @@ export function createBoardView(root) {
     return find(`.list-card[data-list-id="${listId}"]`)?.checkVisibility() ?? false;
   }
   function showList(listId) {
-    if (!moveMode.isMoving()) markCurrent(listId); // else the view follows the card
+    if (moveMode.isMoving()) return; // the view follows the card
+    if (isTyping() && document.activeElement.closest(".list-card")) return; // it would hide that input
+    markCurrent(listId);
   }
   // For a card that is being moved.
   function showOnly(listId) {
     if (!wide.matches) markCurrent(listId); // else every list shows
   }
   function markCurrent(listId) {
+    if (!find(`.list-card[data-list-id="${listId}"]`)) return; // deleted in another tab
     ui.selectedListId = listId;
     for (const list of root.querySelectorAll(".list-card")) {
       list.classList.toggle("is-current", Number(list.dataset.listId) === listId);
@@ -253,23 +256,29 @@ export function createBoardView(root) {
     paint();
     find(`[data-draft="rename-${listId}"]`)?.select();
   }
-  function cancelListRename() {
-    const listId = ui.renamingId;
+  function cancelListRename(listId) {
     ui.renamingId = null;
     paint();
     focusListMenu(listId);
   }
-  // The save failed: the next redraw shows the form again, with the typed text. Not when Escape closed it.
-  function keepRename(listId) {
-    if (find(`[data-draft="rename-${listId}"]`)) ui.renamingId = listId;
+  // The form stays until its name is saved, so a redraw or a failed save keeps the typed text. Call this
+  // between the save and the reload, and the redraw shows the name again. typed is what was sent: text
+  // typed after that keeps the form open.
+  function closeRename(listId, typed) {
+    const input = find(`[data-draft="rename-${listId}"]`);
+    if (ui.renamingId === listId && (!input || input.value === typed)) ui.renamingId = null;
   }
+  // After a failed save. Without the form, Escape closed it.
   function focusRename(listId) {
-    moveFocus(find(`[data-draft="rename-${listId}"]`)) || focusListMenu(listId);
+    const input = `[data-draft="rename-${listId}"]`;
+    if (find(input)) focusInList(input);
+    else focusListMenu(listId);
   }
 
   // ---- Events ----
 
   function bindActions(handlers) {
+    const once = oneAtATime();
     bindMenus(root);
     moveMode.bind(handlers);
     bindDrag(root, {
@@ -287,10 +296,9 @@ export function createBoardView(root) {
     root.addEventListener("submit", (e) => {
       if (e.target.dataset.action !== "save-list-rename") return;
       e.preventDefault();
-      const text = e.target.elements.text.value.trim();
-      if (!text) return;
-      ui.renamingId = null; // the redraw after the save shows the name again
-      handlers.rename(Number(e.target.dataset.listId), text);
+      const typed = e.target.elements.text.value;
+      const listId = Number(e.target.dataset.listId);
+      if (typed.trim()) once(listId, () => handlers.rename(listId, typed));
     });
 
     root.addEventListener("click", (e) => {
@@ -321,20 +329,21 @@ export function createBoardView(root) {
       const { action, cardId } = e.target.dataset;
       if (action === "toggle-done") return handlers.toggleDone(Number(cardId), e.target.checked);
       if (action !== "switch-list") return;
-      showList(Number(e.target.value));
+      markCurrent(Number(e.target.value));
       handlers.selectList(ui.selectedListId);
     });
 
     root.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || isMenuOpen()) return; // the browser closes the menu by itself
-      if (e.target.closest(".rename-form")) cancelListRename();
+      const form = e.target.closest(".rename-form");
+      if (form) cancelListRename(Number(form.dataset.listId));
     });
   }
 
   return {
     render, bindActions, showList, isListShown,
-    focusHeading, focusListHeading, focusListMenu, focusListDoneToggle, keepRename, focusRename,
-    focusAddList, focusAddCard, focusCard, focusCardMenu,
+    focusHeading, focusListHeading, focusListMenu, focusListDoneToggle, closeRename, focusRename,
+    focusSwitcher, focusAddList, focusAddCard, focusCard, focusCardMenu,
     beginMove: moveMode.begin, showCardAt, endMove: moveMode.stop, putCardBack: moveMode.putBack,
   };
 }

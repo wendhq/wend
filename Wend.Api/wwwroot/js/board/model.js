@@ -22,8 +22,9 @@ export function createBoardModel(boardId) {
             await reloadAfterWrite(() => this.load());
             return list.id;
         },
-        async rename(id, title) {
+        async rename(id, title, onSaved) { // onSaved() runs before the reload
             await api(`/api/lists/${id}`, { method: "PUT", body: JSON.stringify({ title: capitaliseFirst(title) }) });
+            onSaved?.();
             await reloadAfterWrite(() => this.load());
         },
         async remove(id) {

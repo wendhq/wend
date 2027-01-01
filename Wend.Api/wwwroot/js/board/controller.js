@@ -16,6 +16,15 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
   let savingId = null; // the card whose move is being saved. One at a time, however it was started.
   let mode = null; // move mode: { cardId, home, place }, both as in arrange.js
 
+  let picks = 0; // how many times the user has picked a list, which only happens below 768 px
+
+  // Call it before a save. The answer places focus after the save, which can show another list. When the
+  // user has picked a list since, the board stays on that one.
+  function keepPick() {
+    const before = picks;
+    return (place) => (picks === before ? place() : view.focusSwitcher());
+  }
+
   const listOf = (cardId) => lists.find((l) => (l.cards ?? []).some((c) => c.id === cardId));
   const cardAt = (place) => activeCards(lists.find((l) => l.id === place.listId))[place.index];
 
@@ -54,14 +63,18 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
     selectList: (listId) => {
       const list = lists.find((l) => l.id === listId);
       if (!list) return;
+      picks += 1;
       setSelectedListId(boardId, listId);
       announce(`Showing ${list.title}, ${countOf(activeCards(list).length, "card")}.`);
     },
     create: async (title) => {
+      const before = picks;
       try {
         const listId = await model.create(title);
-        setSelectedListId(boardId, listId);
-        view.showList(listId);
+        if (picks === before) {
+          setSelectedListId(boardId, listId);
+          view.showList(listId);
+        }
         announce("List added.");
         return true;
       } catch (error) {
@@ -81,40 +94,44 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
         return onSaveFailed(error, "Couldn't add the card. Please try again.");
       }
     },
-    rename: async (listId, text) => {
+    rename: async (listId, typed) => {
+      const focusAfter = keepPick();
       try {
-        await model.rename(listId, text);
+        await model.rename(listId, typed.trim(), () => view.closeRename(listId, typed));
         announce("List renamed.");
-        view.focusListMenu(listId);
+        focusAfter(() => view.focusListMenu(listId));
       } catch (error) {
-        if (!error?.reload) view.keepRename(listId);
-        await onSaveFailed(error, "Couldn't rename the list. Please try again.", () => { view.focusRename(listId); });
+        await onSaveFailed(error, "Couldn't rename the list. Please try again.", () => { focusAfter(() => view.focusRename(listId)); });
       }
     },
     delete: async (listId) => {
       if (!confirm("Delete this list?")) return;
       const at = lists.findIndex((l) => l.id === listId);
       const neighbor = lists[at + 1] ?? lists[at - 1];
+      const focusAfter = keepPick();
       try {
         await model.remove(listId);
         announce("List deleted.");
         // Not "Add list" when there are others: it can be many rows down.
         if (!neighbor) return view.focusAddList();
-        setSelectedListId(boardId, neighbor.id);
-        view.focusListMenu(neighbor.id);
+        focusAfter(() => {
+          setSelectedListId(boardId, neighbor.id);
+          view.focusListMenu(neighbor.id);
+        });
       } catch (error) {
-        await onSaveFailed(error, "Couldn't delete the list. Please try again.", () => { view.focusListMenu(listId); });
+        await onSaveFailed(error, "Couldn't delete the list. Please try again.", () => { focusAfter(() => view.focusListMenu(listId)); });
       }
     },
     moveList: async (listId, delta) => {
       const target = lists.findIndex((l) => l.id === listId) + delta;
       if (target < 0 || target >= lists.length) return;
+      const focusAfter = keepPick();
       try {
         await model.move(listId, target);
         announce(delta < 0 ? "List moved left." : "List moved right.");
-        view.focusListMenu(listId);
+        focusAfter(() => view.focusListMenu(listId));
       } catch (error) {
-        await onSaveFailed(error, "Couldn't move the list. Please try again.", () => { view.focusListMenu(listId); });
+        await onSaveFailed(error, "Couldn't move the list. Please try again.", () => { focusAfter(() => view.focusListMenu(listId)); });
       }
     },
     dropCard: (cardId, place) => moveCard(cardId, place),
@@ -140,9 +157,10 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
       if (serverPosition(lists, cardId, place) === null) return cancelMove(true);
       mode = null;
       view.endMove(); // the card stays where it is shown until the reload lands
+      const before = picks;
       const saved = await moveCard(cardId, place);
       // On a small screen the view followed the card. Remember that list, as the select does.
-      if (saved && !view.isListShown(home.listId)) setSelectedListId(boardId, place.listId);
+      if (saved && picks === before && !view.isListShown(home.listId)) setSelectedListId(boardId, place.listId);
     },
     cancelMove,
     stepCard: (cardId, direction) => {
@@ -156,17 +174,16 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
     toggleDone: async (cardId, completed) => {
       const list = listOf(cardId);
       const title = list?.cards.find((c) => c.id === cardId).title ?? "the card";
+      const focusAfter = keepPick();
+      const focusCard = () => view.focusCard(cardId);
+      const focusStrip = () => view.focusListDoneToggle(list?.id);
       try {
         await model.setCardDone(cardId, completed);
         announce(completed ? `Marked done: ${title}.` : `Restored: ${title}.`);
         if (!completed) onNotDone?.(cardId);
-        if (completed) view.focusListDoneToggle(list?.id);
-        else view.focusCard(cardId);
+        focusAfter(completed ? focusStrip : focusCard);
       } catch (error) {
-        await onSaveFailed(error, "Couldn't update the card. Please try again.", () => {
-          if (completed) view.focusCard(cardId);
-          else view.focusListDoneToggle(list?.id);
-        });
+        await onSaveFailed(error, "Couldn't update the card. Please try again.", () => { focusAfter(completed ? focusCard : focusStrip); });
       }
     },
   });
@@ -183,30 +200,33 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
     const from = placeOf(lists, cardId);
     const left = activeCards(lists.find((l) => l.id === from.listId));
     const neighbor = left[from.index + 1] ?? left[from.index - 1];
+    const focusAfter = keepPick();
 
     savingId = cardId;
     try {
       await model.moveCard(cardId, place.listId, position);
       const now = placeOf(lists, cardId); // as the reload shows it, another tab may have changed more
       if (!now) {
-        view.focusListHeading(place.listId);
+        focusAfter(() => view.focusListHeading(place.listId));
         return true;
       }
       const list = lists.find((l) => l.id === now.listId);
       announce(moveText.saved(list.title, now.index + 1, activeCards(list).length));
       // Below 768 px the board stays on the list the card left, so several can be sorted in a row.
-      if (view.isListShown(now.listId)) view.focusCardMenu(cardId);
-      else if (neighbor && placeOf(lists, neighbor.id)) view.focusCardMenu(neighbor.id);
-      else view.focusAddCard(from.listId);
+      focusAfter(() => {
+        if (view.isListShown(now.listId)) view.focusCardMenu(cardId);
+        else if (neighbor && placeOf(lists, neighbor.id)) view.focusCardMenu(neighbor.id);
+        else view.focusAddCard(from.listId);
+      });
       return true;
     } catch (error) {
       await onSaveFailed(error, moveText.failed(), () => {
         if (placeOf(lists, cardId)) {
-          view.focusCard(cardId);
+          focusAfter(() => view.focusCard(cardId));
           return undefined;
         }
-        view.focusListHeading(from.listId);
-        return listOf(cardId) ? undefined : CARD_GONE;
+        focusAfter(() => view.focusListHeading(from.listId));
+        return listOf(cardId) ? CARD_DONE : CARD_GONE;
       });
       return false;
     } finally {
