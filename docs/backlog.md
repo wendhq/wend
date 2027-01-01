@@ -2,6 +2,25 @@
 
 Things we've consciously chosen to do *later*, each with the reason and the trigger for revisiting. Keeps the "not now, but not forgotten" list out of our heads.
 
+## Not doing
+
+### Plans 7, 8 and 9: account deletion, security hardening and deploy
+
+- **Now:** Wend is finished as something to show, on localhost. Plan 7 (account deletion), Plan 8
+  (security hardening) and Plan 9 (deploy) are not planned.
+- **The launch gates stay open.** Many entries below say "Plan 8 must close this" or "Plan 9 must not
+  deploy before it". They now block **any** hosting, whichever plan does it, a demo included:
+  - rate limiting on `/api/auth/*`, and the lockout that anyone can trigger
+  - equal timing for the answers that would give away whether an account exists
+  - the current password before an email change
+  - no query strings from the emailed links in any access log
+  - a privacy policy and terms, linked from the registration form and from the landing page's footer
+  - a decision on how long inactive accounts are kept
+  - account deletion, before anyone outside the two of us can sign up
+  - a trademark and app-name search for "Wend" (new, 2026-12-28)
+- **Revisit when:** we want to host Wend, for a demo or for real.
+- **Decided:** 2026-11-18 (Malin & Henry). Written down 2026-12-28.
+
 ## Deferred decisions
 
 ### Design-system distribution — promote to its own repo + git submodule
@@ -131,6 +150,10 @@ Things we've consciously chosen to do *later*, each with the reason and the trig
 - **Revisit when:** an editing-heavy slice touches these modules anyway, or daily use shows real
   work being lost.
 - **Decided:** 2026-08-10 (Slice 2a Plan 4).
+- **Extended 2026-12-28 (frontend pass):** a save that answers 401 on the board, card or boards screen
+  now goes to the sign-in form too. Before, it said "please try again", which could never work. The
+  typed text is lost there as well, so this entry covers more than it did. An unfinished title in "Add
+  card", "Add list" or "Add board" and unsaved notes on a card are the ones to keep first.
 
 ### Lockout is a denial-of-service against any address someone knows
 
