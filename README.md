@@ -82,4 +82,4 @@ build plans live in [`docs/`](docs).
 
 ## License
 
-[MIT](LICENSE) © 2026 Malin Fossum and Henry Elendheim
+[MIT](LICENSE) © 2027 Malin Fossum and Henry Elendheim
