@@ -34,7 +34,22 @@
        session. On an auth screen they are a trap: Settings mounts the board settings over the login
        form, and both sit ahead of that form in the tab order. -->
   <header class="app-header">
-    <a class="app-logo" href="/">Wend</a>
+    <a class="app-logo" href="/">
+      <!-- The W from docs/brand, with its colors in app.css. -->
+      <svg class="app-logo-mark" viewBox="0 0 304 160" aria-hidden="true">
+        <defs>
+          <linearGradient id="logo-left" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--logo-1)" /><stop offset="1" stop-color="var(--logo-2)" /></linearGradient>
+          <linearGradient id="logo-right" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--logo-5)" /><stop offset="1" stop-color="var(--logo-3)" /></linearGradient>
+          <linearGradient id="logo-middle" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--logo-3)" /><stop offset="1" stop-color="var(--logo-4)" /></linearGradient>
+        </defs>
+        <g stroke-width="14" stroke-linejoin="round">
+          <path fill="url(#logo-left)" stroke="url(#logo-left)" d="M21 9 9 23 123 150 135 136Z" />
+          <path fill="url(#logo-right)" stroke="url(#logo-right)" d="M283 9 295 23 181 150 169 136Z" />
+          <path fill="url(#logo-middle)" stroke="url(#logo-middle)" d="M152 27 183 61 152 96 121 61Z" />
+        </g>
+      </svg>
+      Wend
+    </a>
     <a class="btn" id="signin-link" href="/login" hidden>Sign in</a>
     <button type="button" class="btn" id="settings-link" hidden>Settings</button>
     <button type="button" class="btn" id="logout-link" hidden>Sign out</button>

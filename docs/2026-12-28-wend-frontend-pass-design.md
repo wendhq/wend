@@ -18,6 +18,7 @@
 | Piece | What it does |
 |---|---|
 | Design system sync | 3.7.1 to 3.15.2 through `sync-design-system.ps1`. Brings `--control-height`, `.control-row` and `.card-grid`. First code commit, nothing else in it. Later 3.16.0, for quieter text buttons. |
+| Logo | The W from `docs/brand` beside the name in the header, drawn as SVG. Darker colors in light mode. |
 | `js/menu.js` | One "more actions" menu used by cards, lists and board tiles. |
 | `js/board/arrange.js` | Pure functions that work out where a card lands and what is announced. Used by the board and by the landing page. No DOM, no fetch. |
 | `formatDate` in `js/text.js` | `2027-01-05` becomes `05.01.2027`. It splits the string and never goes through `Date`, so no time zone can shift the day. No date gives an empty string. The date field in the edit form stays the browser's own. |

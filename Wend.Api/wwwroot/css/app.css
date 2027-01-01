@@ -521,9 +521,14 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
 /* The auto end-margin takes the free space, so the chrome controls stay grouped at the end of the
    bar. A link and not a heading: each screen has its own h1. */
 .app-logo {
+  --logo-1: #00c8e8;
+  --logo-2: #00a6cf;
+  --logo-3: #14d3c4;
+  --logo-4: #4ce4b8;
+  --logo-5: #a2f0c6;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0.625rem;
   min-block-size: var(--control-height);
   margin-inline-end: auto;
   color: var(--text);
@@ -531,15 +536,17 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   font-weight: 700;
   text-decoration: none;
 }
-.app-logo::before {
-  content: "";
-  inline-size: 18px;
-  block-size: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--wend-gradient);
+/* Darker, so the mark stands out on white. */
+[data-theme="light"] .app-logo {
+  --logo-1: #0aa3bd;
+  --logo-2: #087f97;
+  --logo-3: #0c9c93;
+  --logo-4: #2b9e7c;
+  --logo-5: #4dbb8c;
 }
+.app-logo-mark { flex: none; block-size: 1.125rem; inline-size: auto; }
 @media (forced-colors: active) {
-  .app-logo::before { background: LinkText; forced-color-adjust: none; }
+  .app-logo-mark path { fill: LinkText; stroke: LinkText; }
 }
 
 #app {
