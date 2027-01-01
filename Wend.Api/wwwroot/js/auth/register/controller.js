@@ -26,7 +26,7 @@ export function createRegisterController(model, view, announce) {
         });
         announce("If that address needs confirming, we've sent another link.");
       } catch {
-        announce("Couldn't send another link — please try again.");
+        announce("Couldn't send another link. Please try again.");
       }
     },
   });

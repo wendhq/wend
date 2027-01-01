@@ -768,6 +768,43 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   }
 }
 
+/* A board beside the form (js/auth/board.js) when there is room for both. em and not px, so large text
+   in the browser's settings gives the form the whole page. */
+.auth-board { display: none; }
+
+@media (min-width: 64em) {
+  body:has(.auth-board) { display: flex; flex-direction: column; min-block-size: 100dvh; }
+  #app:has(.auth-board) {
+    flex: 1;
+    display: grid;
+    grid-template-columns: clamp(24rem, 34vw, 40rem) minmax(0, 1fr);
+    gap: 2rem;
+    inline-size: 100%;
+    max-width: none;
+  }
+  /* The form's root element. */
+  #app:has(.auth-board) > :first-child { align-self: center; }
+  .auth-view { max-width: 25rem; padding: 0; }
+
+  /* contain: size, so the lists never make the page taller. What doesn't fit is cut off. */
+  .auth-board {
+    display: block;
+    contain: size;
+    overflow: hidden;
+    padding: 2.5rem 0 0 2.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: color-mix(in srgb, var(--chip) 16%, var(--surface-1));
+  }
+  .auth-board-lists { display: flex; align-items: flex-start; gap: 0.875rem; }
+  .auth-board .list-card { display: flex; flex: 1 0 16rem; max-inline-size: none; }
+  .auth-board .card-chip { padding-inline-end: 0.75rem; } /* no menu dots here */
+}
+/* A big window gets a bigger board, not an emptier one. */
+@media (min-width: 120em) and (min-height: 75em) {
+  .auth-board-lists { zoom: 1.5; }
+}
+
 /* Account screen. Reuses .auth-form for both forms: same shape, and a second copy of that
    spacing would be a second source of truth. Only the outer layout and the section rule are new. */
 .account-view {

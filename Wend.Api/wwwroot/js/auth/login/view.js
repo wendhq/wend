@@ -1,5 +1,5 @@
 // Renders the login form, its error summary and the after-three-tries help. No logic; events
-// via data-action. Nothing here interpolates user content, so there is no escapeHtml call — the
+// via data-action. Nothing here interpolates user content, so there is no escapeHtml call: the
 // only dynamic strings are the model's own fixed messages.
 export function createLoginView(root) {
   let h = {};
@@ -12,7 +12,7 @@ export function createLoginView(root) {
       <p>Still not working? One of these usually explains it:</p>
       <ul>
         <li>Several wrong tries in a row pause sign-in for about fifteen minutes.</li>
-        <li>A new account needs its email address confirmed first — check your inbox for the link.</li>
+        <li>A new account needs its email address confirmed first. Check your inbox for the link.</li>
         <li>Forgotten the password? <a href="/forgot-password">Reset it</a>.</li>
       </ul>
     </div>`;
@@ -75,7 +75,7 @@ export function createLoginView(root) {
   }
 
   // A server-side 401 belongs to no field, so focus goes to the summary. Per-field errors are
-  // left to native validation, which focuses the offending input itself — sending focus to the
+  // left to native validation, which focuses the offending input itself: sending focus to the
   // email box on a generic failure would land a screen-reader user mid-form having heard nothing.
   function focusError() {
     const summary = root.querySelector(".auth-errors");

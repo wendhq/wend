@@ -1,4 +1,4 @@
-// Renders the four verify states. Every one is a real screen with a heading — never a raw error.
+// Renders the four verify states. Every one is a real screen with a heading, never a raw error.
 export function createVerifyView(root) {
   let h = {};
 
@@ -13,7 +13,7 @@ export function createVerifyView(root) {
       <h1 class="auth-heading" tabindex="-1">Already confirmed</h1>
       <p>This address was confirmed already, so this link has done its job.
         <a href="/login">Sign in</a> whenever you're ready.</p>`,
-    // A link with no parameters is not the same as a broken one — most often it is someone
+    // A link with no parameters is not the same as a broken one: most often it is someone
     // reloading this page after confirming, and telling them their link expired would be a lie.
     nothing: `
       <h1 class="auth-heading" tabindex="-1">Nothing to confirm here</h1>
@@ -31,7 +31,7 @@ export function createVerifyView(root) {
   };
 
   // The register link is not decoration. An account left unconfirmed for a week is deleted, so the
-  // person most likely to be holding a stale link is the one whose account no longer exists — and
+  // person most likely to be holding a stale link is the one whose account no longer exists, and
   // for them the resend form silently does nothing, forever. They need the other door.
   //
   // .btn carries the design system's min-height: 2.75rem, which is what keeps this control at the
@@ -43,8 +43,8 @@ export function createVerifyView(root) {
         maxlength="254" required />
       <button type="submit" class="btn btn-primary" data-role="resend">Send a new link</button>
     </form>
-    <p>Link more than a week old? The account may have been removed —
-      <a href="/register">create it again</a>.</p>`;
+    <p>Link more than a week old? The account may have been removed.
+      <a href="/register">Create it again</a>.</p>`;
 
   function render(state) {
     const needsResend = state.status === "expired" || state.status === "failed"

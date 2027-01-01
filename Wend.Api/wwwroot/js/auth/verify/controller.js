@@ -19,13 +19,13 @@ export function createVerifyController(model, view, announce, { userId, code } =
           method: "POST",
           body: JSON.stringify({ email }),
         });
-        // Not the expired screen with a note bolted on — a resend that worked deserves its own
+        // Not the expired screen with a note bolted on: a resend that worked deserves its own
         // heading, and "This link has expired" above a success message reads as a failure.
         view.render({ status: "sent" });
         view.focusHeading();
         announce("If that address needs confirming, we've sent a new link.");
       } catch {
-        announce("Couldn't send a new link — please try again.");
+        announce("Couldn't send a new link. Please try again.");
         view.setBusy(false);
       }
     },
@@ -37,7 +37,7 @@ export function createVerifyController(model, view, announce, { userId, code } =
 
   model.subscribe((state) => {
     view.render(state);
-    // EVERY state moves focus to its heading and says what happened — including "checking".
+    // EVERY state moves focus to its heading and says what happened, including "checking".
     // This screen is reached by clicking a link in an email specifically to receive an async
     // result, so the house "first paint does not force focus" rule is wrong here: without this
     // a screen-reader user gets silence, with focus nowhere, until the request settles.

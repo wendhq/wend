@@ -9,7 +9,7 @@
 
 **In:** landing page, board, card screen, boards page, mouse drag, keyboard move mode, dates as `05.01.2027`, readable labels in light mode, a visible error when a screen can't load, design system sync.
 
-**Out:** hosting the demo (the launch gates in [`backlog.md`](backlog.md) still apply), sharing, new API endpoints, database changes, URLs per board, dragging on touch screens, dragging lists, a restyle of the sign-in and settings screens beyond what the sync and the shared header bring.
+**Out:** hosting the demo (the launch gates in [`backlog.md`](backlog.md) still apply), sharing, new API endpoints, database changes, URLs per board, dragging on touch screens, dragging lists, a restyle of the settings screen beyond what the sync and the shared header bring.
 
 **Must not change:** the Done strip per list, `confirm()` before deleting a list, a board or a label, undo for deleted cards and checklist items, the two settings, and the screens behind emailed links.
 
@@ -153,6 +153,15 @@ Changed 31.12.2026, from a rendered mockup: plain tiles looked empty.
 - **Facts:** the number of lists and cards, and "Due 04.01.2027", the earliest due date on a card that isn't done. They are part of the button's name, because the picture is hidden from screen readers.
 - **Width:** the page uses the full window, and a wider one gets more tiles in a row. Below 768 px a tile is a row with the first three lists.
 - **Data:** `GET /api/boards` sends the counts, the date and the picture. It sends the length of a card's title and never the title, and no longer sends the owner's id. No new endpoint and no database change.
+
+## Sign-in pages
+
+Added 01.01.2027, from a rendered mockup: a form alone in a wide window looked empty.
+
+- **Board:** from 1024 px a board stands beside the form, drawn with the real card styles on the tint the tiles use. It is a fixed picture in `js/auth/board.js`, hidden from screen readers and out of reach for the keyboard and the mouse. Nothing in it comes from a user.
+- **Where:** sign in, create account, forgot and reset password, and both pages behind emailed links.
+- **Small screens and large text:** the form alone, as before. The limit follows the browser's text size, so 200 % text at 1280 px also gives the form alone.
+- **The form:** fields, autofill, error focus and the help text don't change.
 
 ## Labels in light mode
 

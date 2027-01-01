@@ -18,6 +18,7 @@ import { createLandingController } from "./landing/controller.js";
 import { createSettingsModel } from "./settings/model.js";
 import { createSettingsView } from "./settings/view.js";
 import { createSettingsController } from "./settings/controller.js";
+import { createAuthBoard } from "./auth/board.js";
 import { createRegisterModel } from "./auth/register/model.js";
 import { createRegisterView } from "./auth/register/view.js";
 import { createRegisterController } from "./auth/register/controller.js";
@@ -86,6 +87,12 @@ function mount(build) {
   const root = document.createElement("div");
   app.append(root);
   build(root, () => mine === screen);
+}
+
+// A signed-out form. The board stands beside it, outside the root, so redrawing the form leaves it alone.
+function mountAuth(build) {
+  mount(build);
+  app.append(createAuthBoard());
 }
 
 // Loads a screen's model and handles everything that can go wrong around it.
@@ -358,7 +365,7 @@ document.getElementById("logout-link").addEventListener("click", signOut);
 function showLogin(reason) {
   hideAppChrome();
   toast.dismissAll(); // a card title in an Undo toast must not stay behind on a shared computer
-  mount((root) => {
+  mountAuth((root) => {
     setTitle("Sign in");
     const model = createLoginModel();
     const view = createLoginView(root);
@@ -389,7 +396,7 @@ function showReset() {
   // which is what the screen's no-link state is for.
   history.replaceState(null, "", "/reset-password");
 
-  mount((root) => {
+  mountAuth((root) => {
     setTitle("Set a new password");
     const model = createResetModel();
     const view = createResetView(root);
@@ -403,7 +410,7 @@ function showReset() {
 
 function showForgot() {
   hideAppChrome();
-  mount((root) => {
+  mountAuth((root) => {
     setTitle("Reset your password");
     const model = createForgotModel();
     const view = createForgotView(root);
@@ -413,7 +420,7 @@ function showForgot() {
 
 function showRegister() {
   hideAppChrome();
-  mount((root) => {
+  mountAuth((root) => {
     setTitle("Create your account");
     const model = createRegisterModel();
     const view = createRegisterView(root);
@@ -432,7 +439,7 @@ function showVerify() {
   // screenshot, bookmark, or paste into a support chat.
   history.replaceState(null, "", "/verify");
 
-  mount((root) => {
+  mountAuth((root) => {
     setTitle("Confirm your address");
     const model = createVerifyModel();
     const view = createVerifyView(root);
@@ -454,7 +461,7 @@ function showConfirmEmailChange() {
   // point has nothing, which is what the screen's no-link state is for.
   history.replaceState(null, "", "/confirm-email-change");
 
-  mount((root) => {
+  mountAuth((root) => {
     setTitle("Confirm your new address");
     const model = createConfirmEmailModel();
     const view = createConfirmEmailView(root);
