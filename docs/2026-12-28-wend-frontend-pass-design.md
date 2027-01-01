@@ -121,7 +121,7 @@ The numbers count active cards only, since those are the ones on screen. The lan
 
 **One move saves at a time.** A move started while another is saving is ignored. With two tabs open, the last save wins.
 
-**When a save fails,** the board reloads from the server, and the failure is announced and shown in a toast. If the reload fails too, the load error shows. If the card is gone, focus goes to the list heading and the message says so.
+**When a save fails,** the board reloads from the server, and the failure is announced and shown in a toast. If the reload fails too, the load error shows. Typed text comes back after "Try again". If the card is gone, focus goes to the list heading and the message says so.
 
 ### Where focus goes
 
@@ -143,7 +143,7 @@ The numbers count active cards only, since those are the ones on screen. The lan
 A full page. Title, notes and checklist on the left, and a side rail on the right with list, due date, labels, "Mark as done" and "Edit card". Below 768 px the rail stacks under the title and above the notes, in the same order as in the HTML, so tab order and visual order match. Editing, label picking and undo work as they do today, with 44 px controls.
 
 - "Mark as done" is a button that always shows, and reads "Mark as not done" on a done card. The setting for done checkboxes then only covers the board.
-- Checking the last checklist item marks the card as done in the same save, and a toast offers Undo. Undo only takes the card out of Done, the items stay checked. Unchecking an item takes the card out of Done, also when it was marked by hand. Cards that had every item checked before this stay as they are.
+- Checking the last checklist item marks the card as done in the same save, and a toast offers Undo. Undo only takes the card out of Done, the items stay checked. Unchecking an item takes the card out of Done, also when it was marked by hand. Cards that had every item checked before this stay as they are. Adding an item, or bringing one back with Undo, leaves the card where it is: a done card may have open items.
 - "Add an item" stands above the checklist items, so it stays in the same place as the list grows.
 - The title, notes and checklist are 56 rem wide together with the rail, and 80 rem from 1920 px, where the rail is 20 rem.
 - "Delete card" is the last thing in the rail. It shows in edit mode, or always with its setting, as today.

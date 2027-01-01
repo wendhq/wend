@@ -72,7 +72,7 @@ export function focusAddForm(root, key) {
   (slot.form.hidden ? slot.button : slot.input).focus();
 }
 
-// onAdd(form, title) does the save and answers true when it worked.
+// onAdd(form, title) does the save and answers true when it went through, also if the reload after it failed.
 export function bindAddForms(root, onAdd) {
   const keyOf = (el) => el.closest("[data-add-key]")?.dataset.addKey;
   const saving = new Set();
@@ -106,10 +106,9 @@ export function bindAddForms(root, onAdd) {
     } finally {
       saving.delete(key);
     }
-    // The board was redrawn, so look the input up again. Text typed during the save stays.
-    const slot = parts(root, key);
+    settleDraft(root, key, typed);
+    const slot = parts(root, key); // a new one, after the redraw
     if (!slot) return;
-    if (slot.input.value === typed) slot.input.value = "";
     if (document.activeElement === document.body) focusAddForm(root, key);
     if (document.activeElement === slot.input) showForm(slot); // what was added has pushed it along
   });
@@ -129,9 +128,33 @@ export function bindAddForms(root, onAdd) {
   });
 }
 
+// The load error takes the whole screen. What was typed waits here, per root, for the next repaint.
+const kept = new WeakMap();
+export function keepDrafts(root) {
+  kept.set(root, takeDrafts(root));
+}
+
+// The data-draft of every input with text that isn't saved, also behind the load error.
+export function unsavedDrafts(root) {
+  return [...(kept.get(root) ?? []), ...readDrafts(root)].filter((d) => d.changed).map((d) => d.key);
+}
+
+// After a save: the input shows what the server has. Text typed during the save stays.
+export function settleDraft(root, key, typed) {
+  const input = root.querySelector(`[data-draft="${key}"]`);
+  if (input?.value === typed) input.value = input.defaultValue;
+  if (kept.has(root)) kept.set(root, kept.get(root).filter((d) => d.key !== key || d.value !== typed));
+}
+
 // Text that was typed is put back. An input that was only open gets the server's newest value, so an old
 // one is never saved over it. Around a repaint: const drafts = takeDrafts(root); root.innerHTML = ...; putDrafts(root, drafts);
 export function takeDrafts(root) {
+  const drafts = kept.get(root) ?? readDrafts(root);
+  kept.delete(root);
+  return drafts;
+}
+
+function readDrafts(root) {
   return [...root.querySelectorAll("[data-draft]")]
     .filter((input) => !input.closest("[hidden]"))
     .map((input) => ({

@@ -1,7 +1,8 @@
 // Renders the login form, its error summary and the after-three-tries help. No logic; events
 // via data-action. Nothing here interpolates user content, so there is no escapeHtml call: the
-// only dynamic strings are the model's own fixed messages.
-export function createLoginView(root) {
+// only dynamic strings are the app's own fixed messages. notice: why the user was sent here, shown
+// until a sign-in fails.
+export function createLoginView(root, notice) {
   let h = {};
 
   // Shown only after three consecutive failures. The server cannot tell the user they are locked
@@ -25,7 +26,7 @@ export function createLoginView(root) {
         ${errors.length ? `
         <div class="auth-errors alert alert-danger" tabindex="-1">
           <p>${errors[0]}</p>
-        </div>` : ""}
+        </div>` : notice ? `<div class="alert alert-info"><p>${notice}</p></div>` : ""}
         <form class="auth-form" data-action="submit">
           <label for="login-email">Email</label>
           <input class="input" id="login-email" name="email" type="email" autocomplete="email"

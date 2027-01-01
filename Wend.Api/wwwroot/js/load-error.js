@@ -1,6 +1,9 @@
+import { keepDrafts } from "./add-form.js";
+
 // The one panel every screen shows when it can't load. Focus goes to the button, and the button is
 // described by both lines, so a screen reader reads the whole message once.
 export function renderLoadError(root, onRetry) {
+  keepDrafts(root);
   root.innerHTML = `
     <div class="load-error">
       <h1 class="load-error-heading" id="load-error-heading" tabindex="-1">Wend didn't load.</h1>

@@ -1,7 +1,7 @@
 import { escapeHtml } from "../escape.js";
 import { formatDate } from "../text.js";
 import { getPrefs } from "../prefs.js";
-import { takeDrafts, putDrafts } from "../add-form.js";
+import { takeDrafts, putDrafts, settleDraft, unsavedDrafts } from "../add-form.js";
 import { renderLabels } from "./labels.js";
 import { renderChecklist } from "./checklist.js";
 
@@ -19,6 +19,8 @@ export function createCardView(root) {
   function render(card, palette) {
     lastCard = card;
     lastPalette = palette ?? [];
+    // The label being edited was deleted somewhere else: back to the list, not to an empty "Add label".
+    if (ui.mode === "edit" && !lastPalette.some((l) => l.id === ui.editingId)) ui.mode = "list";
     paint();
   }
 
@@ -159,9 +161,7 @@ export function createCardView(root) {
 
   // ---- Unsaved notes and due date ----
 
-  // defaultValue is what the last redraw got from the server, and a kept draft only changes value.
-  const editFields = () => [...root.querySelectorAll('[data-draft="notes"], [data-draft="due"]')];
-  const hasUnsavedChanges = () => editFields().some((el) => el.value !== el.defaultValue);
+  const hasUnsavedChanges = () => unsavedDrafts(root).some((key) => key === "notes" || key === "due");
   // Everything that drops them asks first. Answers true when it is fine to go on.
   const confirmDiscard = () => !hasUnsavedChanges() || confirm("Discard your changes to this card?");
 
@@ -188,34 +188,36 @@ export function createCardView(root) {
       const text = elements.text?.value.trim();
       switch (action) {
         case "save": {
-          const typed = editFields().map((el) => el.value);
+          const notes = elements.description.value;
+          const due = elements.dueDate.value;
           return once(action, async () => {
-            if (!(await h.save({
-              title: lastCard.title, description: elements.description.value, dueDate: elements.dueDate.value || null,
-            }))) return;
-            // The server trims the notes, so show what it saved. Text typed during the save stays.
-            editFields().forEach((el, i) => { if (el.value === typed[i]) el.value = el.defaultValue; });
+            if (!(await h.save({ title: lastCard.title, description: notes, dueDate: due || null }))) return;
+            settleDraft(root, "notes", notes); // the server trims them
+            settleDraft(root, "due", due);
           });
         }
         case "add-label":
         case "save-label": {
-          const name = elements.name.value.trim();
+          const typed = elements.name.value;
+          const key = elements.name.dataset.draft;
+          const name = typed.trim();
           const colour = elements.colour.value;
           if (!name) return;
           return once(action, async () => {
             const saved = action === "add-label"
               ? await h.createLabel(name, colour)
               : await h.editLabel(Number(labelId), name, colour);
-            if (saved) setPicker(true); // on a failure the form keeps its text, or the load error is showing
+            if (!saved) return; // the form keeps its text
+            settleDraft(root, key, typed);
+            if (root.querySelector(".card-view")) setPicker(true); // not when the load error is showing
           });
         }
         case "add-item": {
           const typed = elements.text.value;
+          const key = elements.text.dataset.draft;
           if (!text) return;
           return once(action, async () => {
-            if (!(await h.addItem(text))) return;
-            const input = root.querySelector(".item-form input"); // a new one, after the redraw
-            if (input?.value === typed) input.value = ""; // text typed during the save stays
+            if (await h.addItem(text)) settleDraft(root, key, typed);
           });
         }
         case "save-item-rename":
@@ -253,7 +255,7 @@ export function createCardView(root) {
         case "rename-title": return startRename("title");
         case "toggle-done": return h.toggleDone(!lastCard.completedAt);
         case "toggle-edit": return leaveOrEnterEditMode();
-        case "delete": return once("delete", h.delete);
+        case "delete": return once("delete", async () => { if (confirmDiscard()) await h.delete(); });
         case "toggle-picker": return setPicker(!ui.pickerOpen);
         case "create-label-open": return setPicker(true, "create");
         case "edit-label": return setPicker(true, "edit", labelId);

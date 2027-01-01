@@ -35,6 +35,7 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 return true;
             } catch (error) {
                 await onSaveFailed(error, "Couldn't save the card. Please try again.");
+                return Boolean(error?.reload); // saved, only the reload failed
             }
         },
         delete: async () => {
@@ -63,6 +64,7 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 return true;
             } catch (error) {
                 await onSaveFailed(error, "Couldn't add the item. Please try again.");
+                return Boolean(error?.reload); // saved, only the reload failed
             }
         },
         toggleItem: async (id, checked) => {
@@ -149,6 +151,7 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 } else {
                     await onSaveFailed(error, "Couldn't create the label. Please try again.");
                 }
+                return Boolean(error?.reload); // saved, only the reload failed
             }
         },
         editLabel: async (id, name, colour) => {
@@ -157,7 +160,12 @@ export function createCardController(model, view, announce, { onBack, onDeleted,
                 announce(`Updated label ${name}.`);
                 return true;
             } catch (error) {
-                await onSaveFailed(error, "Couldn't update the label. Please try again.");
+                if (error?.status === 404) {
+                    await onSaveFailed(error, "Couldn't update the label. It no longer exists.", view.openPicker);
+                } else {
+                    await onSaveFailed(error, "Couldn't update the label. Please try again.");
+                }
+                return Boolean(error?.reload); // saved, only the reload failed
             }
         },
         deleteLabel: async (id, name) => {

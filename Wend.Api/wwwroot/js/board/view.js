@@ -8,6 +8,11 @@ import { activeCards, placeOf } from "./arrange.js";
 import { createMoveMode } from "./move-mode.js";
 import { bindDrag } from "./drag.js";
 
+const wide = matchMedia("(min-width: 768px)"); // the same step as in app.css
+// One listener for the whole app, so there is nothing to clean up per visit.
+let onWidthChange = null; // set by the board that was opened last
+wide.addEventListener("change", () => onWidthChange?.());
+
 // Renders one board: back link, title, the list switcher for small screens, and the lists with "Add
 // list" after the last one. Small screens have "Add list" beside the title. Each list has a menu, its
 // active cards (each with a menu), a collapsible Done strip and "Add card". The whole board is redrawn
@@ -15,7 +20,6 @@ import { bindDrag } from "./drag.js";
 export function createBoardView(root) {
   let lastBoard = null;
   const ui = { doneOpenLists: new Set(), renamingId: null, selectedListId: null };
-  const wide = matchMedia("(min-width: 768px)"); // the same step as in app.css
   const moveMode = createMoveMode(root, { showOnly });
   // Not for touch: a long press on a card would start a drag.
   const mouse = matchMedia("(hover: hover) and (pointer: fine)");
@@ -67,11 +71,9 @@ export function createBoardView(root) {
     }
   }
 
-  function onWidthChange() {
-    if (!root.isConnected) return wide.removeEventListener("change", onWidthChange); // the user left this screen
+  onWidthChange = () => {
     if (root.querySelector(".board-view")) placeAddList(); // not when the load error is showing
-  }
-  wide.addEventListener("change", onWidthChange);
+  };
 
   function renderSwitcher(lists) {
     const options = lists
@@ -196,10 +198,11 @@ export function createBoardView(root) {
   // ---- Focus ----
 
   // Every helper goes through here. Answers false when there is nothing to focus. A save that lands
-  // while the user types in another input must not take the caret away.
+  // while the user types in another input must not take the caret away, and not cancel a move by taking
+  // focus from the card that is being moved.
   function moveFocus(target) {
     if (!target) return false;
-    if (!document.activeElement?.closest("[data-draft]")) target.focus();
+    if (!moveMode.isMoving() && !document.activeElement?.closest("[data-draft]")) target.focus();
     return true;
   }
   const find = (selector) => root.querySelector(selector);
@@ -217,8 +220,8 @@ export function createBoardView(root) {
   function focusListDoneToggle(listId) {
     moveFocus(find(`.list-card[data-list-id="${listId}"] .done-toggle`)) || focusHeading();
   }
-  function focusAddList() { focusAddForm(root, "list"); }
-  function focusAddCard(listId) { focusAddForm(root, `card-${listId}`); }
+  function focusAddList() { if (!moveMode.isMoving()) focusAddForm(root, "list"); }
+  function focusAddCard(listId) { if (!moveMode.isMoving()) focusAddForm(root, `card-${listId}`); }
 
   // On a small screen the card can be in a list that isn't shown: show that list first.
   function reveal(cardId) {
@@ -239,6 +242,7 @@ export function createBoardView(root) {
     return find(`.list-card[data-list-id="${listId}"]`)?.checkVisibility() ?? false;
   }
   function showList(listId) {
+    if (moveMode.isMoving()) return; // the view follows the card
     ui.selectedListId = listId;
     paint();
   }

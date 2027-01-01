@@ -12,6 +12,7 @@ import { api } from "./api.js";
 import { createToast } from "./toast.js";
 import { setTitle } from "./title.js";
 import { renderLoadError } from "./load-error.js";
+import { unsavedDrafts } from "./add-form.js";
 import { createLandingModel } from "./landing/model.js";
 import { createLandingView } from "./landing/view.js";
 import { createLandingController } from "./landing/controller.js";
@@ -80,9 +81,15 @@ for (const type of ["dragover", "drop"]) {
 // once another screen is mounted, so a late answer can't replace the screen the user is on.
 let screen = 0;
 let editor = null; // the card screen's view while it is open: it can hold notes that aren't saved
+let boardOnScreen = null; // its id, on the board screen only
+// refresh({ boardId, cardId }, focusCard) reloads the screen if it shows that board or card. Each screen
+// with board data sets its own. It is for changes that land after the user has moved on.
+let refresh = () => {};
 function mount(build) {
   const mine = ++screen;
   editor = null;
+  boardOnScreen = null;
+  refresh = () => {};
   setTitle(); // plain "Wend" until the new screen knows its name
   signInLink.hidden = true; // only the landing page shows it, and turns it on itself
   app.replaceChildren();
@@ -94,12 +101,25 @@ function mount(build) {
 // For the ways out of a screen that the user picks.
 const mayLeave = () => !editor || editor.confirmDiscard();
 
-// After an Undo that finished in the background: show the screen it belongs to, but never over unsaved
-// notes or a screen the user has gone to since.
-function showAfterUndo(startedOn, show) {
-  if (screen !== startedOn) return;
-  if (!editor?.hasUnsavedChanges()) show();
-  else if (document.activeElement === document.body) focusScreenHeading();
+// After an Undo that finished in the background: show the screen it belongs to, but never over typed
+// text or a screen the user has gone to since. Those only reload, which keeps the text. show is left out
+// when the right screen is already there.
+async function showAfterUndo(startedOn, changed, show) {
+  const stayed = () => screen === startedOn;
+  if (show && stayed() && !unsavedDrafts(app.firstElementChild).length) return show();
+  await refresh(changed, stayed());
+  if (stayed() && document.activeElement === document.body) focusScreenHeading();
+}
+
+// A save can finish after the user has left its screen. Then the screen they are on reloads.
+function followSaves(model, isCurrent, changed, onShown) {
+  let shown = false; // before that there was nothing to save
+  model.subscribe((data) => {
+    if (isCurrent()) {
+      shown = true;
+      onShown(data);
+    } else if (shown) refresh(changed);
+  });
 }
 
 // A signed-out form. The board stands beside it, outside the root, so redrawing the form leaves it alone.
@@ -112,7 +132,7 @@ function mountAuth(build) {
 //   onLoaded(isRetry)  the data is on screen: place focus
 //   onMissing()        404: what the screen shows is gone
 //   onSignedOut()      401 on a load; the sign-in form when left out
-// Returns load() and saveFailed(error, message, afterReload), which the controller gets as
+// Returns load(), refresh(placeFocus) and saveFailed(error, message, afterReload), which the controller gets as
 // onSaveFailed. With afterReload the screen reloads first, so it shows what the server has, and then
 // afterReload() puts focus back. It may return a better message. Without it nothing is redrawn, so
 // typed text stays.
@@ -128,6 +148,20 @@ function screenLoader(model, root, isCurrent, { onLoaded, onMissing, onSignedOut
     onLoaded?.(isRetry);
     // The "Try again" button is gone by now. Don't leave focus on <body>.
     if (isRetry && document.activeElement === document.body) focusScreenHeading();
+  }
+
+  // Something on this screen changed in the background.
+  async function refresh(placeFocus) {
+    const hadFocus = root.contains(document.activeElement);
+    try {
+      await model.load();
+    } catch (error) {
+      loadFailed(error);
+      return;
+    }
+    if (!isCurrent()) return;
+    placeFocus?.();
+    if (hadFocus && document.activeElement === document.body) focusScreenHeading(); // the redraw took it
   }
 
   function loadFailed(error) {
@@ -160,7 +194,7 @@ function screenLoader(model, root, isCurrent, { onLoaded, onMissing, onSignedOut
     reportFailure((isCurrent() && afterReload()) || message);
   }
 
-  return { load, saveFailed };
+  return { load, refresh, saveFailed };
 }
 
 function showOverview(focusBoardId, focusHeading = false) {
@@ -176,6 +210,7 @@ function showOverview(focusBoardId, focusHeading = false) {
     });
     createBoardsController(model, view, announce, { onOpen: showBoard, onSaveFailed: loader.saveFailed });
     model.subscribe(() => { if (isCurrent()) setTitle("Boards"); });
+    refresh = () => loader.refresh();
     loader.load();
   });
 }
@@ -201,7 +236,11 @@ function showBoard(boardId, focusCardId) {
       onRefused: reportFailure,
       onNotDone: closeDoneToast,
     });
-    model.subscribe((board) => { if (isCurrent()) setTitle(board.title); });
+    followSaves(model, isCurrent, { boardId }, (board) => setTitle(board.title));
+    boardOnScreen = boardId;
+    refresh = (changed, focusCard) => {
+      if (changed.boardId === boardId) return loader.refresh(() => { if (focusCard) view.focusCard(changed.cardId); });
+    };
     loader.load();
   });
 }
@@ -226,6 +265,7 @@ function showCard(cardId, boardId, focusItemId) {
       onDeleted: (deletedId, title) => {
         if (signedOut()) return; // the title must not show on the sign-in screen
         if (isCurrent()) showBoard(boardId); // card is gone → back to the board, focus the heading
+        else refresh({ boardId, cardId });
         offerUndo(deletedId, title, boardId);
         announce(`Deleted: ${title}. Undo available.`);
       },
@@ -265,7 +305,8 @@ function showCard(cardId, boardId, focusItemId) {
       onNotDone: () => closeDoneToast(cardId),
       onSaveFailed: loader.saveFailed,
     });
-    model.subscribe((card) => { if (isCurrent()) setTitle(card.title); });
+    followSaves(model, isCurrent, { boardId, cardId }, (card) => setTitle(card.title));
+    refresh = (changed) => { if (changed.cardId === cardId) return loader.refresh(); };
     loader.load();
   });
 }
@@ -325,13 +366,18 @@ function undoFailed(error, what, offerAgain) {
     : `Couldn't restore the ${what}. Please try again.`);
 }
 
+function showCardOnBoard(startedOn, boardId, cardId) {
+  return showAfterUndo(startedOn, { boardId, cardId },
+    boardOnScreen === boardId ? null : () => showBoard(boardId, cardId));
+}
+
 async function undoDelete(cardId, title, boardId) {
   const startedOn = screen;
   try {
     await api(`/api/cards/${cardId}/restore`, { method: "POST" });
     if (signedOut()) return;
     announce(`Restored: ${title}.`);
-    showAfterUndo(startedOn, () => showBoard(boardId, cardId)); // re-mount the board and focus the restored card
+    showCardOnBoard(startedOn, boardId, cardId);
   } catch (error) {
     // Signed out or moved on while it was on its way: a 401 is no news there.
     if (screen !== startedOn && error?.status === 401) return;
@@ -346,7 +392,7 @@ async function undoDone(cardId, title, boardId, undoHere) {
     if (!here) await api(`/api/cards/${cardId}/complete`, { method: "PUT", body: JSON.stringify({ completed: false }) });
     if (signedOut()) return;
     announce(`Marked as not done: ${title}.`);
-    if (!here) showAfterUndo(startedOn, () => showBoard(boardId, cardId));
+    if (!here) showCardOnBoard(startedOn, boardId, cardId);
   } catch (error) {
     // Signed out or moved on while it was on its way: a 401 is no news there.
     if (screen !== startedOn && error?.status === 401) return;
@@ -363,7 +409,7 @@ async function undoItemDelete(itemId, text, cardId, boardId, showHere) {
     await api(`/api/checklist-items/${itemId}/restore`, { method: "POST" });
     if (signedOut()) return;
     announce(`Restored: ${text}.`);
-    if (!(await showHere())) showAfterUndo(startedOn, () => showCard(cardId, boardId, itemId));
+    if (!(await showHere())) showAfterUndo(startedOn, { boardId, cardId }, () => showCard(cardId, boardId, itemId));
   } catch (error) {
     // Signed out or moved on while it was on its way: a 401 is no news there.
     if (screen !== startedOn && error?.status === 401) return;
@@ -447,7 +493,7 @@ function showLogin(reason) {
   mountAuth((root) => {
     setTitle("Sign in");
     const model = createLoginModel();
-    const view = createLoginView(root);
+    const view = createLoginView(root, reason);
     createLoginController(model, view, announce, {
       onSignedIn: () => {
         // Leave /login behind: a refresh there would show the form to someone who is signed in.

@@ -116,5 +116,7 @@ export function createMoveMode(root, { showOnly }) {
     });
   }
 
-  return { bind, begin, place, stop, putBack, putBackNow };
+  const isMoving = () => moving !== null;
+
+  return { bind, begin, isMoving, place, stop, putBack, putBackNow };
 }

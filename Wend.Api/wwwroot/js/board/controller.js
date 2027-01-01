@@ -66,7 +66,7 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
       } catch (error) {
         // No reload: it could take the typed text with it.
         await onSaveFailed(error, "Couldn't add the list. Please try again.");
-        return false;
+        return Boolean(error?.reload); // saved, only the reload failed
       }
     },
     createCard: async (listId, title) => {
@@ -80,7 +80,7 @@ export function createBoardController(model, view, announce, { onBack, onOpenCar
         } else {
           await onSaveFailed(error, "Couldn't add the card. Please try again.");
         }
-        return false;
+        return Boolean(error?.reload); // saved, only the reload failed
       }
     },
     rename: async (listId, text) => {
