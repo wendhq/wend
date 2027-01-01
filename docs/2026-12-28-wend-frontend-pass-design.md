@@ -161,6 +161,7 @@ Changed 31.12.2026, from a rendered mockup: plain tiles looked empty.
 Added 01.01.2027, from a rendered mockup: a form alone in a wide window looked empty.
 
 - **Board:** from 1024 px a board stands beside the form, drawn with the real card styles on the tint the tiles use. It is a fixed picture in `js/auth/board.js`, hidden from screen readers and out of reach for the keyboard and the mouse. Nothing in it comes from a user.
+- **Wide screens:** from 1440 px the lists go in two columns and a picture of the landing page stands beside them. From 2400 px there are three columns, and the picture shows the page at its wide layout. The form is 30rem wide from 1920 px. The pictures exist in dark and light, and only the one that is shown is loaded.
 - **Where:** sign in, create account, forgot and reset password, and both pages behind emailed links.
 - **Small screens and large text:** the form alone, as before. The limit follows the browser's text size, so 200 % text at 1280 px also gives the form alone.
 - **The form:** fields, autofill, error focus and the help text don't change.

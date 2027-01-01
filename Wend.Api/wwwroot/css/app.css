@@ -791,16 +791,18 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   }
 }
 
-/* A board beside the form (js/auth/board.js) when there is room for both. em and not px, so large text
-   in the browser's settings gives the form the whole page. */
-.auth-board { display: none; }
+/* A board beside the form (js/auth/board.js) when there is room for both, and a picture of the landing
+   page beside the board when there is room for that too. em and not px, so large text in the browser's
+   settings gives the form the whole page. */
+.auth-board,
+.auth-board-landing { display: none; }
 
 @media (min-width: 64em) {
   body:has(.auth-board) { display: flex; flex-direction: column; min-block-size: 100dvh; }
   #app:has(.auth-board) {
     flex: 1;
     display: grid;
-    grid-template-columns: clamp(24rem, 34vw, 40rem) minmax(0, 1fr);
+    grid-template-columns: clamp(24rem, 32vw, 44rem) minmax(0, 1fr);
     gap: 2rem;
     inline-size: 100%;
     max-width: none;
@@ -812,6 +814,7 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   /* contain: size, so the lists never make the page taller. What doesn't fit is cut off. */
   .auth-board {
     display: block;
+    position: relative;
     contain: size;
     overflow: hidden;
     padding: 2.5rem 0 0 2.5rem;
@@ -823,9 +826,49 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   .auth-board .list-card { display: flex; flex: 1 0 16rem; max-inline-size: none; }
   .auth-board .card-chip { padding-inline-end: 0.75rem; } /* no menu dots here */
 }
-/* A big window gets a bigger board, not an emptier one. */
-@media (min-width: 120em) and (min-height: 75em) {
-  .auth-board-lists { zoom: 1.5; }
+@media (min-width: 90em) {
+  .auth-board { padding: 2rem 2rem 0; }
+  .auth-board-lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem 1rem;
+    inline-size: 56%;
+  }
+
+  /* Its bottom edge lies just outside the panel, unless the whole landing page fits. A background and
+     not an <img>, so only the picture that is shown gets loaded. */
+  .auth-board-landing {
+    --picture: url("/img/landing-small-dark.webp");
+    display: block;
+    position: absolute;
+    inset-block-start: 2rem;
+    inset-inline-end: 2rem;
+    inline-size: 37%;
+    aspect-ratio: 1200 / 3027;
+    max-block-size: calc(100% - 2rem + 1px);
+    border: 1px solid var(--control-border);
+    border-start-start-radius: 0.875rem;
+    border-start-end-radius: 0.875rem;
+    background: var(--picture) top / 100% auto no-repeat;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+  }
+  [data-theme="light"] .auth-board-landing { --picture: url("/img/landing-small-light.webp"); }
+}
+@media (min-width: 120em) {
+  .auth-view { max-width: 30rem; }
+}
+@media (min-width: 150em) {
+  .auth-board { padding: 2.5rem 2.5rem 0; }
+  .auth-board-lists { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem 1rem; }
+  .auth-board-landing {
+    --picture: url("/img/landing-large-dark.webp");
+    inset-block-start: 2.5rem;
+    inset-inline-end: 2.5rem;
+    inline-size: 39%;
+    aspect-ratio: 1600 / 2963;
+    max-block-size: calc(100% - 2.5rem + 1px);
+  }
+  [data-theme="light"] .auth-board-landing { --picture: url("/img/landing-large-light.webp"); }
 }
 
 /* Account screen. Reuses .auth-form for both forms: same shape, and a second copy of that

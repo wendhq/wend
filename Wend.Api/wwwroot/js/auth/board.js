@@ -2,7 +2,8 @@ import { icon } from "/design-system/components/icons.js";
 
 // The board beside the sign-in, register and password forms: a picture, drawn with the real board's
 // classes so it always looks like Wend. Nothing here comes from a user or the server, so nothing is
-// escaped. No due dates, because they would go stale.
+// escaped. No due dates, because they would go stale. On a wide screen a picture of the landing page
+// stands beside it, set in app.css.
 const CONTENT = ["lilac", "Content"];
 const CODE = ["cyan", "Code"];
 const DESIGN = ["rose", "Design"];
@@ -79,6 +80,7 @@ export function createAuthBoard() {
   const board = document.createElement("div");
   board.className = "auth-board label-chip--lilac"; // the tint, like the tiles on the boards page
   board.inert = true; // out of reach for screen readers, Tab, clicks and the browser's search
-  board.innerHTML = `<div class="auth-board-lists">${LISTS.map(renderList).join("")}</div>`;
+  board.innerHTML = `<div class="auth-board-lists">${LISTS.map(renderList).join("")}</div>
+    <div class="auth-board-landing"></div>`;
   return board;
 }
