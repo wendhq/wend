@@ -1,232 +1,295 @@
 import { escapeHtml } from "../escape.js";
+import { formatDate } from "../text.js";
+import { getPrefs } from "../prefs.js";
+import { isTyping, oneAtATime, takeDrafts, putDrafts, settleDraft, unsavedDrafts } from "../add-form.js";
 import { renderLabels } from "./labels.js";
 import { renderChecklist } from "./checklist.js";
-import { getPrefs } from "../prefs.js";
 
-// Task view for one card: back link, heading, the Labels section + picker, the edit form, and
-// delete. Holds only transient picker UI state; all data comes from the model. The view owns the
-// purely-visual picker transitions (open / create / edit); the controller owns anything that
-// touches the server. Events via data-action.
+// One card: the title, a rail with its facts and actions, then notes and checklist. The rail comes
+// second in the page on every screen, so tab order and visual order match on a phone. From 768 px the
+// grid puts it to the right.
+//
+// The view owns the visual changes (picker, rename, edit mode). The controller owns everything that
+// touches the server. Every change redraws the screen, and inputs with data-draft keep their text.
 export function createCardView(root) {
   let lastCard = null;
   let lastPalette = [];
-  const ui = { pickerOpen: false, mode: "list", editingId: null, editMode: false, doneOpen: false, renamingId: null };
-  let h = {};
+  const ui = { pickerOpen: false, mode: "list", editingId: null, editMode: false, doneOpen: false, renamingId: null, color: null };
 
   function render(card, palette) {
     lastCard = card;
     lastPalette = palette ?? [];
+    // The label being edited was deleted somewhere else: back to the list, not to an empty "Add label".
+    if (ui.mode === "edit" && !lastPalette.some((l) => l.id === ui.editingId)) ui.mode = "list";
     paint();
   }
 
   function paint() {
     const card = lastCard;
-    const prefs = getPrefs();
+    const drafts = takeDrafts(root);
     root.innerHTML = `
       <div class="card-view">
-        <div class="card-view-top">
-          <button class="back-link" data-action="back">← Board</button>
-          <button type="button" class="edit-toggle" data-action="toggle-edit"
-            aria-pressed="${ui.editMode ? "true" : "false"}">${ui.editMode ? "Editing…" : "Edit"}</button>
+        <button type="button" class="btn back-link" data-action="back">← Board</button>
+        <div class="card-top">${renderTitle(card)}</div>
+        <aside class="card-rail" aria-label="Card details">${renderRail(card)}</aside>
+        <div class="card-main">
+          ${ui.editMode ? renderNotesForm(card) : renderNotes(card)}
+          ${renderChecklist(card, ui)}
         </div>
-        <h2 class="card-heading" tabindex="-1">${
-          ui.renamingId === "title"
-            ? escapeHtml(card.title)
-            : `<button type="button" class="rename-trigger" data-action="rename-title"
-                aria-label="Rename: ${escapeHtml(card.title)}">${escapeHtml(card.title)}</button>`
-        }</h2>
-        ${ui.renamingId === "title"
-          ? `<form class="rename-form" data-action="save-title">
-              <input name="text" value="${escapeHtml(card.title)}" aria-label="Card title" maxlength="200" required />
-              <button type="submit">Save</button>
-            </form>`
-          : ""}
-        <p class="card-list-name">In list: <strong>${escapeHtml(card.listTitle)}</strong></p>
-        ${prefs.showCardDone ? `<div class="card-done">
-          <label class="card-done-label">
-            <input type="checkbox" data-action="toggle-done" ${card.completedAt ? "checked" : ""} />
-            <span>Done</span>
-          </label>
-        </div>` : ""}
-        ${renderLabels(card, lastPalette, ui)}
-        ${renderChecklist(card, ui)}
-        ${ui.editMode ? `
-        <form class="card-detail" data-action="save">
-          <label class="field">
-            <span>Due date</span>
-            <input name="dueDate" type="date" value="${card.dueDate ?? ""}" aria-label="Due date" />
-          </label>
-          <label class="field">
-            <span>Notes</span>
-            <textarea name="description" aria-label="Notes">${escapeHtml(card.description ?? "")}</textarea>
-          </label>
-          <button type="submit">Save changes</button>
-        </form>` : `
-        ${card.dueDate ? `<p class="card-meta">Due: <strong>${escapeHtml(card.dueDate)}</strong></p>` : ""}
-        ${card.description ? `<p class="card-notes">${escapeHtml(card.description)}</p>` : ""}`}
-        ${ui.editMode || prefs.alwaysShowDeleteCard ? `<button class="card-delete" data-action="delete">Delete card</button>` : ""}
       </div>`;
+    putDrafts(root, drafts);
   }
 
-  // Focus helpers.
-  function focusHeading() { root.querySelector(".card-heading")?.focus(); }
-  function focusDoneToggle() { root.querySelector('input[data-action="toggle-done"]')?.focus(); }
-  function focusPickerTrigger() { root.querySelector(".labels-toggle")?.focus(); }
-  function focusToggle(labelId) {
-    root.querySelector(`input[data-action="toggle-label"][data-label-id="${labelId}"]`)?.focus();
+  function renderTitle(card) {
+    const title = escapeHtml(card.title);
+    if (ui.renamingId !== "title") {
+      return `<h1 class="card-heading" tabindex="-1"><button type="button" class="rename-trigger"
+            data-action="rename-title" aria-label="Rename: ${title}">${title}</button></h1>`;
+    }
+    return `<h1 class="card-heading" tabindex="-1">${title}</h1>
+          <form class="rename-form" data-action="save-title">
+            <input class="input" name="text" data-draft="title" value="${title}" aria-label="Card title" maxlength="200" required />
+            <button type="submit" class="btn btn-primary">Save</button>
+          </form>`;
   }
-  function focusPicker() { root.querySelector(".label-picker input, .label-picker button")?.focus(); }
-  function focusLabelName() { root.querySelector(".label-form input[name=name]")?.focus(); }
-  function focusAddInput() { root.querySelector(".item-form input")?.focus(); }
-  function focusDoneStripToggle() { root.querySelector(".done-strip .done-toggle")?.focus(); }
-  function focusRenameTrigger(id) { root.querySelector(`[data-action="rename-item"][data-item-id="${id}"]`)?.focus(); }
+
+  function renderRail(card) {
+    // In edit mode the due date is in the form, so it isn't shown twice.
+    const due = card.dueDate && !ui.editMode
+      ? `<div><dt class="rail-label">Due</dt><dd>${formatDate(card.dueDate)}</dd></div>` : "";
+    const canDelete = ui.editMode || getPrefs().alwaysShowDeleteCard;
+    return `
+          <dl class="rail-facts">
+            <div><dt class="rail-label">List</dt><dd>${escapeHtml(card.listTitle)}</dd></div>
+            ${due}
+          </dl>
+          ${renderLabels(card, lastPalette, ui)}
+          <div class="rail-actions">
+            <button type="button" class="btn btn-secondary btn-full" data-action="toggle-done">${card.completedAt ? "Mark as not done" : "Mark as done"}</button>
+            <button type="button" class="btn btn-full" data-action="toggle-edit">${ui.editMode ? "Stop editing" : "Edit card"}</button>
+            ${canDelete ? `<button type="button" class="btn btn-danger btn-full" data-action="delete">Delete card</button>` : ""}
+          </div>`;
+  }
+
+  function renderNotes(card) {
+    if (!card.description) return "";
+    return `<section aria-label="Notes">
+            <h2 class="card-section-heading">Notes</h2>
+            <p class="card-notes">${escapeHtml(card.description)}</p>
+          </section>`;
+  }
+
+  function renderNotesForm(card) {
+    return `<form class="card-detail" data-action="save">
+            <label class="card-field">
+              <span class="card-field-name">Due date</span>
+              <input class="input" name="dueDate" type="date" data-draft="due" value="${card.dueDate ?? ""}" />
+            </label>
+            <label class="card-field">
+              <span class="card-field-name">Notes</span>
+              <textarea class="textarea" name="description" data-draft="notes" maxlength="5000">${escapeHtml(card.description ?? "")}</textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Save changes</button>
+          </form>`;
+  }
+
+  // ---- Focus ----
+
+  // What had focus can be gone after a reload. Then the heading gets it, and not <body>.
+  function focusOn(selector) {
+    if (isTyping()) return;
+    const target = root.querySelector(selector);
+    if (target) target.focus();
+    else if (document.activeElement === document.body) root.querySelector(".card-heading")?.focus();
+  }
+  function focusHeading() { focusOn(".card-heading"); }
+  function focusTitleTrigger() { focusOn('[data-action="rename-title"]'); }
+  function focusDoneToggle() { focusOn('[data-action="toggle-done"]'); }
+  function focusEditToggle() { focusOn('[data-action="toggle-edit"]'); }
+  function focusSaveNotes() { focusOn(".card-detail [type=submit]"); }
+  function focusPickerTrigger() { focusOn(".labels-toggle"); }
+  function focusPicker() { focusOn(".label-picker input, .label-picker button"); }
+  function focusToggle(labelId) { focusOn(`input[data-action="toggle-label"][data-label-id="${labelId}"]`); }
+  function focusLabelName() { focusOn(".label-form input[name=name]"); }
+  function focusAddInput() { focusOn(".item-form input"); }
+  function focusDoneStripToggle() { focusOn(".done-strip .done-toggle"); }
+  function focusRenameTrigger(id) { focusOn(`[data-action="rename-item"][data-item-id="${id}"]`); }
   function focusItem(id) {
     const item = (lastCard.items ?? []).find((i) => i.id === id);
     if (item?.checkedAt && !ui.doneOpen) { ui.doneOpen = true; paint(); } // open the strip first
-    root.querySelector(`input[data-action="toggle-item"][data-item-id="${id}"]`)?.focus();
+    focusOn(`input[data-action="toggle-item"][data-item-id="${id}"]`);
+  }
+  // After a move: the pressed button, or its opposite when the item reached an end.
+  function focusItemAction(id, action) {
+    const other = action === "item-up" ? "item-down" : "item-up";
+    const row = `.checklist-row[data-item-id="${id}"]`;
+    const enabled = (a) => root.querySelector(`${row} [data-action="${a}"]:not(:disabled)`);
+    focusOn(`${row} [data-action="${enabled(action) ? action : other}"]`);
   }
 
-  // Purely-visual rename transitions (no server): flip ui + repaint + place focus.
-  function startItemRename(id) { ui.renamingId = id; paint(); root.querySelector(".rename-form input")?.select(); }
-  function cancelRename() {
-    const id = ui.renamingId;
+  // ---- Visual changes: set ui, redraw, place focus ----
+
+  function startRename(id) {
+    ui.renamingId = id;
+    paint();
+    root.querySelector(".rename-form input")?.select();
+  }
+  function cancelRename(id) {
     ui.renamingId = null;
     paint();
-    if (id !== null && id !== "title") focusRenameTrigger(id);
-    else focusHeading();
+    focusRenamed(id);
   }
-
-  function focusEditToggle() { root.querySelector(".edit-toggle")?.focus(); }
-  // Flips Edit mode, repaints, and parks focus on the toggle — so focus never dies with a
-  // control that just disappeared. Returns the new state for the controller's announcement.
+  function focusRenamed(id) {
+    if (id === "title") focusTitleTrigger();
+    else focusRenameTrigger(id);
+  }
+  // id is an item id or "title".
+  const renameInput = (id) => `[data-draft="${id === "title" ? id : `item-${id}`}"]`;
+  // The form stays until its name is saved, so a redraw or a failed save keeps the typed text. Call this
+  // between the save and the reload, and the redraw shows the name again. typed is what was sent: text
+  // typed after that keeps the form open.
+  function closeRename(id, typed) {
+    const input = root.querySelector(renameInput(id));
+    if (ui.renamingId === id && (!input || input.value === typed)) ui.renamingId = null;
+  }
+  // After a failed save. Without the form, Escape closed it.
+  function focusRename(id) {
+    if (root.querySelector(renameInput(id))) return focusOn(renameInput(id));
+    if (ui.renamingId === id) ui.renamingId = null; // the item is gone, and its form with it
+    focusRenamed(id);
+  }
+  // Answers the new state, for the announcement.
   function toggleEditMode() {
     ui.editMode = !ui.editMode;
     paint();
     focusEditToggle();
     return ui.editMode;
   }
-
-  function focusTitleTrigger() { root.querySelector('[data-action="rename-title"]')?.focus(); }
-  // After a move, refocus the pressed button — or its opposite when the item reached an end
-  // and the pressed one went disabled (focusCardAction's fallback, or focus dies on <body>).
-  function focusItemAction(id, action) {
-    const row = root.querySelector(`.checklist-row[data-item-id="${id}"]`);
-    if (!row) return;
-    const order = action === "item-up" ? ["item-up", "item-down"] : ["item-down", "item-up"];
-    for (const a of order) {
-      const btn = row.querySelector(`[data-action="${a}"]`);
-      if (btn && !btn.disabled) { btn.focus(); return; }
-    }
+  function setPicker(open, mode = "list", editingId = null) {
+    Object.assign(ui, { pickerOpen: open, mode, editingId, color: null });
+    paint();
+    if (!open) focusPickerTrigger();
+    else if (mode === "list") focusPicker();
+    else focusLabelName();
   }
 
-  // Purely-visual picker transitions (no server): flip ui + repaint + place focus.
-  function openPicker() { ui.pickerOpen = true; ui.mode = "list"; paint(); focusPicker(); }
-  function closePicker() { ui.pickerOpen = false; ui.mode = "list"; ui.editingId = null; paint(); focusPickerTrigger(); }
-  function toCreate() { ui.mode = "create"; paint(); focusLabelName(); }
-  function toEdit(id) { ui.mode = "edit"; ui.editingId = id; paint(); focusLabelName(); }
-  function toList() { ui.mode = "list"; ui.editingId = null; paint(); focusPicker(); }
+  function openPicker() { setPicker(true); }
 
-  function labelName(id) { return (lastPalette.find((l) => l.id === id) || {}).name || ""; }
+  // ---- Unsaved notes and due date ----
+
+  const hasUnsavedChanges = () => unsavedDrafts(root).some((key) => key === "notes" || key === "due");
+  // Everything that drops them asks first. Answers true when it is fine to go on.
+  const confirmDiscard = () => !hasUnsavedChanges() || confirm("Discard your changes to this card?");
+
+  // ---- Events ----
 
   function bindActions(handlers) {
-    h = handlers;
+    const h = handlers;
+    const once = oneAtATime();
 
-    root.addEventListener("submit", async (e) => {
-      const action = e.target.dataset.action;
-      if (action === "save") {
-        e.preventDefault();
-        const f = e.target;
-        const submit = f.querySelector("button[type=submit]");
-        submit.disabled = true;
-        try {
-          await h.save({ title: lastCard.title, description: f.description.value, dueDate: f.dueDate.value || null });
-        } finally {
-          submit.disabled = false;
+    function leaveOrEnterEditMode() {
+      if (confirmDiscard()) h.toggleEditMode();
+    }
+
+    root.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const { action, labelId, itemId } = e.target.dataset;
+      const { elements } = e.target; // form.name would be the form's own attribute
+      const text = elements.text?.value.trim();
+      switch (action) {
+        case "save": {
+          const notes = elements.description.value;
+          const due = elements.dueDate.value;
+          return once(action, async () => {
+            if (!(await h.save({ description: notes, dueDate: due || null }))) return;
+            settleDraft(root, "notes", notes); // the server trims them
+            settleDraft(root, "due", due);
+          });
         }
-      } else if (action === "add-label" || action === "save-label") {
-        e.preventDefault();
-        const f = e.target;
-        const name = f.elements["name"].value.trim(); // f.name would be the form's name attr
-        const colour = f.elements["colour"].value;
-        if (!name) return;
-        const submit = f.querySelector("button[type=submit]");
-        submit.disabled = true;
-        try {
-          if (action === "add-label") await h.createLabel(name, colour);
-          else await h.editLabel(Number(f.dataset.labelId), name, colour);
-          toList();
-        } finally {
-          submit.disabled = false;
+        case "add-label":
+        case "save-label": {
+          const typed = elements.name.value;
+          const key = elements.name.dataset.draft;
+          const name = typed.trim();
+          const colour = elements.colour.value;
+          if (!name) return;
+          return once(action, async () => {
+            const saved = action === "add-label"
+              ? await h.createLabel(name, colour)
+              : await h.editLabel(Number(labelId), name, colour);
+            if (!saved) return; // the form keeps its text
+            settleDraft(root, key, typed);
+            if (root.querySelector(".card-view")) setPicker(true); // not when the load error is showing
+          });
         }
-      } else if (action === "add-item") {
-        e.preventDefault();
-        const f = e.target;
-        const text = f.elements["text"].value.trim(); // f.text would shadow the form's name attr
-        if (!text) return;
-        const submit = f.querySelector("button[type=submit]");
-        submit.disabled = true;
-        try { await h.addItem(text); } finally { submit.disabled = false; }
-      } else if (action === "save-item-rename") {
-        e.preventDefault();
-        const f = e.target;
-        const text = f.elements["text"].value.trim();
-        if (!text) return;
-        ui.renamingId = null;
-        await h.renameItem(Number(f.dataset.itemId), text);
-      } else if (action === "save-title") {
-        e.preventDefault();
-        const text = e.target.elements["text"].value.trim();
-        if (!text) return;
-        ui.renamingId = null;
-        await h.saveTitle(text);
+        case "add-item": {
+          const typed = elements.text.value;
+          const key = elements.text.dataset.draft;
+          if (!text) return;
+          return once(action, async () => {
+            if (await h.addItem(text)) settleDraft(root, key, typed);
+          });
+        }
+        case "save-item-rename":
+        case "save-title": {
+          const typed = elements.text.value;
+          if (!text) return;
+          return once(`rename-${itemId ?? "title"}`, () => (itemId ? h.renameItem(Number(itemId), typed) : h.saveTitle(typed)));
+        }
       }
     });
 
-    root.addEventListener("change", async (e) => {
-      const done = e.target.closest('input[data-action="toggle-done"]');
-      if (done) return h.toggleDone(done.checked);
-      const item = e.target.closest('input[data-action="toggle-item"]');
-      if (item) return h.toggleItem(Number(item.dataset.itemId), item.checked);
-      const cb = e.target.closest('input[data-action="toggle-label"]');
-      if (!cb) return;
-      const id = Number(cb.dataset.labelId);
-      if (cb.checked) await h.attachLabel(id);
-      else await h.detachLabel(id);
+    root.addEventListener("change", (e) => {
+      if (e.target.name === "colour") ui.color = e.target.value;
+      const { action, itemId, labelId } = e.target.dataset;
+      if (action === "toggle-item") return h.toggleItem(Number(itemId), e.target.checked);
+      if (action !== "toggle-label") return;
+      if (e.target.checked) h.attachLabel(Number(labelId));
+      else h.detachLabel(Number(labelId));
     });
 
+    // The innermost open thing closes, and only that one. This screen has no menu.
     root.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
-      if (ui.renamingId !== null) { e.stopPropagation(); cancelRename(); return; }
-      if (ui.pickerOpen) { e.stopPropagation(); closePicker(); return; }
-      if (ui.editMode) { e.stopPropagation(); h.toggleEditMode(); }
+      const form = root.querySelector(".rename-form"); // also while its name is being saved
+      if (form) cancelRename(form.dataset.itemId ? Number(form.dataset.itemId) : "title");
+      else if (ui.pickerOpen) setPicker(false);
+      else if (ui.editMode) leaveOrEnterEditMode();
     });
 
     root.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-action]");
-      if (!btn) return;
-      const a = btn.dataset.action;
-      if (["save", "add-label", "save-label", "toggle-label", "add-item", "save-item-rename", "toggle-item"].includes(a)) return; // handled by submit/change
-      if (a === "rename-item") return startItemRename(Number(btn.dataset.itemId));
-      if (a === "toggle-item-done-section") { ui.doneOpen = !ui.doneOpen; paint(); focusDoneStripToggle(); return; }
-      if (a === "toggle-edit") return h.toggleEditMode();
-      if (a === "rename-title") { ui.renamingId = "title"; paint(); root.querySelector(".rename-form input")?.select(); return; }
-      if (a === "item-up") return h.moveItemUp(Number(btn.dataset.itemId));
-      if (a === "item-down") return h.moveItemDown(Number(btn.dataset.itemId));
-      if (a === "delete-item") return h.deleteItem(Number(btn.dataset.itemId));
-      if (a === "back") return h.back();
-      if (a === "delete") return h.delete();
-      if (a === "toggle-picker") return ui.pickerOpen ? closePicker() : openPicker();
-      if (a === "create-label-open") return toCreate();
-      if (a === "cancel-label") return toList();
-      if (a === "edit-label") return toEdit(Number(btn.dataset.labelId));
-      if (a === "delete-label") {
-        const id = Number(btn.dataset.labelId);
-        return h.deleteLabel(id, labelName(id));
+      const button = e.target.closest("button[data-action]");
+      if (!button) return;
+      const itemId = Number(button.dataset.itemId);
+      const labelId = Number(button.dataset.labelId);
+      switch (button.dataset.action) {
+        case "back": return h.back();
+        case "rename-title": return startRename("title");
+        case "toggle-done": return h.toggleDone(!lastCard.completedAt);
+        case "toggle-edit": return leaveOrEnterEditMode();
+        case "delete": return once("delete", async () => { if (confirmDiscard()) await h.delete(); });
+        case "toggle-picker": return setPicker(!ui.pickerOpen);
+        case "create-label-open": return setPicker(true, "create");
+        case "edit-label": return setPicker(true, "edit", labelId);
+        case "cancel-label": return setPicker(true);
+        case "delete-label": return h.deleteLabel(labelId, lastPalette.find((l) => l.id === labelId)?.name ?? "");
+        case "rename-item": return startRename(itemId);
+        case "item-up": return h.moveItemUp(itemId);
+        case "item-down": return h.moveItemDown(itemId);
+        case "delete-item": return once(`delete-${itemId}`, () => h.deleteItem(itemId));
+        case "toggle-item-done-section":
+          ui.doneOpen = !ui.doneOpen;
+          paint();
+          return focusDoneStripToggle();
       }
     });
   }
 
-  return { render, focusHeading, focusDoneToggle, focusPickerTrigger, focusToggle, focusPicker, bindActions,
-    focusAddInput, focusDoneStripToggle, focusRenameTrigger, focusItem,
-    focusEditToggle, focusTitleTrigger, focusItemAction, toggleEditMode };
+  return {
+    render, bindActions, toggleEditMode,
+    focusHeading, focusTitleTrigger, focusDoneToggle, focusSaveNotes,
+    confirmDiscard, openPicker, closeRename, focusRename,
+    focusPicker, focusToggle,
+    focusAddInput, focusDoneStripToggle, focusRenameTrigger, focusItem, focusItemAction,
+  };
 }

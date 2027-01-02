@@ -6,16 +6,17 @@ export function createSettingsView(root) {
   function render(prefs) {
     root.innerHTML = `
       <div class="settings-view">
-        <button class="back-link" data-action="back">← Boards</button>
-        <h2 class="settings-heading" tabindex="-1">Settings</h2>
-        <!-- A button, not a link: the Account screen has no URL, exactly as this screen has none.
-             .btn carries the 44px floor a bare <button> does not. -->
-        <p class="setting-row">
-          <button type="button" class="btn btn-ghost" data-action="account">Account</button>
-        </p>
+        <button type="button" class="btn back-link" data-action="back">← Boards</button>
+        <h1 class="settings-heading" tabindex="-1">Settings</h1>
+        <!-- A button, not a link: the Account screen has no URL, exactly as this screen has none. -->
+        <div class="setting setting-row">
+          <span class="setting-label">Your password and sign-in address</span>
+          <button type="button" class="btn" data-action="account">Account</button>
+        </div>
 
         <!-- A native <select> rather than a pair of radios or a fancy switch: two options today,
              more when a palette picker lands, and .select carries the 44px floor. -->
+        <div class="setting">
         <div class="setting-row">
           <label class="setting-label" for="setting-theme">Theme</label>
           <select class="select setting-select" id="setting-theme" data-action="set-theme"
@@ -24,20 +25,26 @@ export function createSettingsView(root) {
             <option value="light"${prefs.theme === "light" ? " selected" : ""}>Light</option>
           </select>
         </div>
-        <p class="setting-hint" id="hint-theme">Wend is dark by default. Light keeps the same brand colours on a light ground. Your choice is remembered on this device.</p>
+        <p class="setting-hint" id="hint-theme">Wend is dark by default. Light keeps the same brand colors on a light ground. Your choice is remembered on this device.</p>
+        </div>
 
+        <div class="setting">
         <label class="setting-row">
           <input type="checkbox" data-action="toggle-pref" data-pref="showCardDone"
             aria-describedby="hint-showCardDone" ${prefs.showCardDone ? "checked" : ""} />
           <span>Show card Done checkboxes</span>
         </label>
-        <p class="setting-hint" id="hint-showCardDone">Adds a done checkbox to every card, so cards can be tucked into the board's Done area.</p>
+        <p class="setting-hint" id="hint-showCardDone">Adds a done checkbox to every card on the board, so cards can be tucked into the board's Done area.</p>
+        </div>
+
+        <div class="setting">
         <label class="setting-row">
           <input type="checkbox" data-action="toggle-pref" data-pref="alwaysShowDeleteCard"
             aria-describedby="hint-alwaysShowDeleteCard" ${prefs.alwaysShowDeleteCard ? "checked" : ""} />
           <span>Always show the Delete card button</span>
         </label>
         <p class="setting-hint" id="hint-alwaysShowDeleteCard">Otherwise Delete card only appears in a card's Edit mode.</p>
+        </div>
       </div>`;
   }
 

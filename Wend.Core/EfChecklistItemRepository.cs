@@ -65,12 +65,28 @@ public class EfChecklistItemRepository(WendDbContext db) : IChecklistItemReposit
         return true;
     }
 
+    // The last item to be checked marks the card as done, and unchecking one takes it out of Done. The
+    // lock is for two items checked at the same moment: without it each could see the other as unchecked.
     public async Task<bool> SetCheckedAsync(int id, bool isChecked, string ownerId)
     {
+        await using var board = await LockBoardOfAsync(id, ownerId);
+        if (board is null) return false;
+
         var item = await Owned(ownerId).FirstOrDefaultAsync(i => i.Id == id);
         if (item is null) return false;
+        // Nothing changes, so the card must not either: it may have been marked as not done since.
+        if (item.CheckedAt is not null == isChecked) return true;
+
         item.CheckedAt = isChecked ? DateTime.UtcNow : null;
+        // The card can be deleted, like in Owned() above.
+        var card = await db.Cards.IgnoreQueryFilters().FirstAsync(c => c.Id == item.CardId);
+        if (!isChecked)
+            card.CompletedAt = null;
+        else if (!await Owned(ownerId).AnyAsync(i => i.CardId == item.CardId && i.Id != id && i.CheckedAt == null))
+            card.CompletedAt ??= item.CheckedAt;
+
         await db.SaveChangesAsync();
+        await board.CommitAsync();
         return true;
     }
 

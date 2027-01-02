@@ -27,7 +27,7 @@ public class ChecklistItemApiTests
     private record ListDto(int Id, string Title, int Position);
     private record CardDto(int Id, string Title, int Position);
     private record ItemDto(int Id, string Text, DateTime? CheckedAt, int Position);
-    private record CardDetailDto(int Id, string Title, List<ItemDto> Items);
+    private record CardDetailDto(int Id, string Title, DateTime? CompletedAt, List<ItemDto> Items);
     private record CardSummaryDto(int Id, string Title, int ChecklistDone, int ChecklistTotal);
     private record ListWithCardsDto(int Id, string Title, List<CardSummaryDto> Cards);
     private record BoardWithCardsDto(int Id, string Title, List<ListWithCardsDto> Lists);
@@ -106,10 +106,12 @@ public class ChecklistItemApiTests
         Assert.That(check.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         var detail = (await _client.GetFromJsonAsync<CardDetailDto>($"/api/cards/{cardId}"))!;
         Assert.That(detail.Items.Single().CheckedAt, Is.Not.Null);
+        Assert.That(detail.CompletedAt, Is.Not.Null, "the last item marks the card as done");
 
         await _client.PutAsJsonAsync($"/api/checklist-items/{item.Id}/check", new { @checked = false });
         detail = (await _client.GetFromJsonAsync<CardDetailDto>($"/api/cards/{cardId}"))!;
         Assert.That(detail.Items.Single().CheckedAt, Is.Null);
+        Assert.That(detail.CompletedAt, Is.Null, "unchecking takes it out of Done");
     }
 
     [Test]

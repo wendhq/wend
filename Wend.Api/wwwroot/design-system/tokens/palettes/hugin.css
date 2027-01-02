@@ -1,7 +1,7 @@
 /*
  * Hugin — v3 "ember on slate".
  * The v2 warm ramp put surfaces, borders and accent in one hue family and
- * everything blended. v3 keeps every grey at its v2 contrast ratio (the ratio
+ * everything blended. v3 keeps every gray at its v2 contrast ratio (the ratio
  * is what the eye reads as crispness — Ember Black lesson) but flips the cast
  * cool (R <= G <= B), so the ember accent is the only warm element on screen
  * and pops by hue isolation. Ivory text stays — warm content on a cool frame.
@@ -24,15 +24,15 @@
 	--text-muted: #c7c7be;
 	--text-faint: #92928b;
 
-	/* Cool edges at the v2 ratios — --border holds 1.51:1 on --surface-2,
-	   clearing the WCAG 1.4.11 non-text floor. */
+	/* Cool edges at the v2 ratios. --border holds 1.51:1 on --surface-2, above
+	   the library's own 1.5:1 floor for decorative borders. */
 	--border: #2f3439;
 	--border-strong: #3a4247;
 	--border-soft: #1b1f21;
 
-	/* Control boundary (SC 1.4.11, see colors.css) — 3.34:1 on the page,
-	   3.17:1 on the --surface-2 field. */
-	--control-border: #5a656e;
+	/* Control boundary (SC 1.4.11, see colors.css): 3.76:1 on the page,
+	   3.57:1 on the --surface-2 field, 3.02:1 on --elevated-bg. */
+	--control-border: #616d76;
 
 	/* Ember accent — brand-pinned, unchanged from v2. */
 	--accent-rgb: 214 106 48;

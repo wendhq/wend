@@ -193,6 +193,105 @@ public class ChecklistItemRepositoryTests
     }
 
     [Test]
+    public async Task Checking_the_last_item_marks_the_card_as_done()
+    {
+        var cardId = await NewCardAsync();
+        var first = await _repo.AddItemAsync(cardId, "First", _ownerId);
+        var last = await _repo.AddItemAsync(cardId, "Last", _ownerId);
+
+        await _repo.SetCheckedAsync(first.Id, true, _ownerId);
+        Assert.That(await CompletedAtAsync(cardId), Is.Null);
+
+        await _repo.SetCheckedAsync(last.Id, true, _ownerId);
+        Assert.That(await CompletedAtAsync(cardId), Is.Not.Null);
+    }
+
+    [Test]
+    public async Task Unchecking_an_item_takes_the_card_out_of_done()
+    {
+        var cardId = await NewCardAsync();
+        var item = await _repo.AddItemAsync(cardId, "Only", _ownerId);
+        await _repo.SetCheckedAsync(item.Id, true, _ownerId);
+        Assert.That(await CompletedAtAsync(cardId), Is.Not.Null);
+
+        await _repo.SetCheckedAsync(item.Id, false, _ownerId);
+
+        Assert.That(await CompletedAtAsync(cardId), Is.Null);
+    }
+
+    [Test]
+    public async Task A_deleted_item_does_not_keep_the_card_from_being_done()
+    {
+        var cardId = await NewCardAsync();
+        var deleted = await _repo.AddItemAsync(cardId, "Deleted", _ownerId);
+        var left = await _repo.AddItemAsync(cardId, "Left", _ownerId);
+        await _repo.DeleteItemAsync(deleted.Id, _ownerId);
+
+        await _repo.SetCheckedAsync(left.Id, true, _ownerId);
+
+        Assert.That(await CompletedAtAsync(cardId), Is.Not.Null);
+    }
+
+    // After Undo every item is still checked. Saving the same state again must not mark the card again.
+    [Test]
+    public async Task Checking_a_checked_item_again_changes_nothing()
+    {
+        var cardId = await NewCardAsync();
+        var item = await _repo.AddItemAsync(cardId, "Only", _ownerId);
+        await _repo.SetCheckedAsync(item.Id, true, _ownerId);
+        await _cards.SetCardCompletedAsync(cardId, false, _ownerId);
+
+        Assert.That(await _repo.SetCheckedAsync(item.Id, true, _ownerId), Is.True);
+
+        Assert.That(await CompletedAtAsync(cardId), Is.Null);
+    }
+
+    [Test]
+    public async Task Unchecking_an_unchecked_item_leaves_a_done_card_alone()
+    {
+        var cardId = await NewCardAsync();
+        var item = await _repo.AddItemAsync(cardId, "Only", _ownerId);
+        await _cards.SetCardCompletedAsync(cardId, true, _ownerId);
+
+        await _repo.SetCheckedAsync(item.Id, false, _ownerId);
+
+        Assert.That(await CompletedAtAsync(cardId), Is.Not.Null);
+    }
+
+    [Test]
+    public async Task A_card_marked_by_hand_keeps_its_time_when_the_last_item_is_checked()
+    {
+        var cardId = await NewCardAsync();
+        var item = await _repo.AddItemAsync(cardId, "Only", _ownerId);
+        await _cards.SetCardCompletedAsync(cardId, true, _ownerId);
+        var marked = await CompletedAtAsync(cardId);
+
+        await _repo.SetCheckedAsync(item.Id, true, _ownerId);
+
+        Assert.That(await CompletedAtAsync(cardId), Is.EqualTo(marked));
+    }
+
+    [Test]
+    public async Task Only_the_items_own_card_is_marked_as_done()
+    {
+        var cardId = await NewCardAsync();
+        var otherId = await NewCardAsync();
+        var item = await _repo.AddItemAsync(cardId, "Only", _ownerId);
+        await _repo.AddItemAsync(otherId, "Not checked", _ownerId);
+
+        await _repo.SetCheckedAsync(item.Id, true, _ownerId);
+
+        Assert.That(await CompletedAtAsync(cardId), Is.Not.Null);
+        Assert.That(await CompletedAtAsync(otherId), Is.Null);
+    }
+
+    private async Task<DateTime?> CompletedAtAsync(int cardId)
+    {
+        _db.ChangeTracker.Clear(); // what was saved, not what is in memory
+        return (await _cards.GetCardAsync(cardId, _ownerId))!.CompletedAt;
+    }
+
+    [Test]
     public async Task Set_checked_reports_a_missing_item()
     {
         Assert.That(await _repo.SetCheckedAsync(9999, true, _ownerId), Is.False);

@@ -16,7 +16,7 @@ public static class BoardEndpoints
         group.MapGet("/", async (IBoardRepository repo, ICurrentUser currentUser) =>
         {
             if (currentUser.UserId is not { } ownerId) return Results.Unauthorized();
-            return Results.Ok(await repo.GetBoardsAsync(ownerId));
+            return Results.Ok(await repo.GetBoardSummariesAsync(ownerId));
         });
 
         group.MapPost("/", async (CreateBoardRequest req, IBoardRepository repo, ICurrentUser currentUser) =>

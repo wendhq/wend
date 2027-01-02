@@ -5,7 +5,7 @@
 	--shadow-focus: 0 0 0 4px var(--focus-ring);
 }
 
-/* Light theme (3.4.0): the dark set above at 16–24% black renders as grey
+/* Light theme (3.4.0): the dark set above at 16–24% black renders as gray
    smears on a white page. Lighter ink, tighter blurs — edges on light
    surfaces come from borders first, shadows only suggest elevation.
    Selector pair matches colors.css so the two always flip together. */

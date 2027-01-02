@@ -1,7 +1,8 @@
 // Renders the login form, its error summary and the after-three-tries help. No logic; events
-// via data-action. Nothing here interpolates user content, so there is no escapeHtml call — the
-// only dynamic strings are the model's own fixed messages.
-export function createLoginView(root) {
+// via data-action. Nothing here interpolates user content, so there is no escapeHtml call: the
+// only dynamic strings are the app's own fixed messages. notice: why the user was sent here, shown
+// until a sign-in fails.
+export function createLoginView(root, notice) {
   let h = {};
 
   // Shown only after three consecutive failures. The server cannot tell the user they are locked
@@ -12,7 +13,7 @@ export function createLoginView(root) {
       <p>Still not working? One of these usually explains it:</p>
       <ul>
         <li>Several wrong tries in a row pause sign-in for about fifteen minutes.</li>
-        <li>A new account needs its email address confirmed first — check your inbox for the link.</li>
+        <li>A new account needs its email address confirmed first. Check your inbox for the link.</li>
         <li>Forgotten the password? <a href="/forgot-password">Reset it</a>.</li>
       </ul>
     </div>`;
@@ -21,11 +22,11 @@ export function createLoginView(root) {
     const errors = state.errors ?? [];
     root.innerHTML = `
       <div class="auth-view">
-        <h2 class="auth-heading" tabindex="-1">Sign in to Wend</h2>
+        <h1 class="auth-heading" tabindex="-1">Sign in to Wend</h1>
         ${errors.length ? `
         <div class="auth-errors alert alert-danger" tabindex="-1">
           <p>${errors[0]}</p>
-        </div>` : ""}
+        </div>` : notice ? `<div class="alert alert-info"><p>${notice}</p></div>` : ""}
         <form class="auth-form" data-action="submit">
           <label for="login-email">Email</label>
           <input class="input" id="login-email" name="email" type="email" autocomplete="email"
@@ -39,7 +40,7 @@ export function createLoginView(root) {
           <div class="password-field">
             <input class="input" id="login-password" name="password" type="password" autocomplete="current-password"
               required />
-            <button type="button" class="btn btn-ghost" data-action="reveal"
+            <button type="button" class="btn" data-action="reveal"
               aria-label="Show password" aria-controls="login-password">Show</button>
           </div>
 
@@ -51,8 +52,6 @@ export function createLoginView(root) {
             Keep me signed in
           </label>
 
-          <!-- .btn carries the design system's min-height: 2.75rem, which is what keeps this
-               control at the 44x44 minimum target size. A bare <button> here measures 28px high. -->
           <button type="submit" class="btn btn-primary" data-role="submit">Sign in</button>
         </form>
         ${(state.failures ?? 0) >= 3 ? HELP : ""}
@@ -75,7 +74,7 @@ export function createLoginView(root) {
   }
 
   // A server-side 401 belongs to no field, so focus goes to the summary. Per-field errors are
-  // left to native validation, which focuses the offending input itself — sending focus to the
+  // left to native validation, which focuses the offending input itself: sending focus to the
   // email box on a generic failure would land a screen-reader user mid-form having heard nothing.
   function focusError() {
     const summary = root.querySelector(".auth-errors");

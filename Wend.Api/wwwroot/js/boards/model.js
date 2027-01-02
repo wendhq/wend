@@ -1,31 +1,33 @@
-import { api } from "../api.js";
+import { api, latestLoad, reloadAfterWrite } from "../api.js";
 import { capitaliseFirst } from "../text.js";
 
 export function createBoardsModel() {
-  let boards = [];
+  let boards = null; // null until the first load, so "no boards yet" is never shown by mistake
   const subscribers = [];
   const notify = () => subscribers.forEach((fn) => fn(boards));
 
   return {
     subscribe(fn) {
       subscribers.push(fn);
-      fn(boards);
+      if (boards) fn(boards);
     },
-    async load() {
-      boards = await api("/api/boards");
+    load: latestLoad(() => api("/api/boards"), (next) => {
+      boards = next;
       notify();
-    },
+    }),
     async create(title) {
-      await api("/api/boards", { method: "POST", body: JSON.stringify({ title: capitaliseFirst(title) }) });
-      await this.load();
+      const board = await api("/api/boards", { method: "POST", body: JSON.stringify({ title: capitaliseFirst(title) }) });
+      await reloadAfterWrite(() => this.load());
+      return board.id;
     },
-    async rename(id, title) {
+    async rename(id, title, onSaved) { // onSaved() runs before the reload
       await api(`/api/boards/${id}`, { method: "PUT", body: JSON.stringify({ title: capitaliseFirst(title) }) });
-      await this.load();
+      onSaved?.();
+      await reloadAfterWrite(() => this.load());
     },
     async remove(id) {
       await api(`/api/boards/${id}`, { method: "DELETE" });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
   };
 }

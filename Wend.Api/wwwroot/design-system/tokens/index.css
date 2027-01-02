@@ -1,10 +1,10 @@
-/* workbench-lib: design-system v3.7.1 — extracted; edit in the workbench, not here */
-@import url("./colors.css");
-@import url("./spacing.css");
-@import url("./radius.css");
-@import url("./typography.css");
-@import url("./motion.css");
-@import url("./shadows.css");
-@import url("./layers.css");
-/* palettes last: they override colour AND type tokens, so must win the cascade */
-@import url("./palettes/index.css");
+/* workbench-lib: design-system v3.16.0, extracted; edit in the workbench, not here */
+@import "./colors.css";
+@import "./spacing.css";
+@import "./radius.css";
+@import "./typography.css";
+@import "./motion.css";
+@import "./shadows.css";
+@import "./layers.css";
+/* palettes last: they override color AND type tokens, so must win the cascade */
+@import "./palettes/index.css";

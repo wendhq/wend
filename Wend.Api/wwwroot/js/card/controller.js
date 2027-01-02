@@ -1,7 +1,9 @@
 // Wires the task view to the model: save, delete, and the full label picker (attach / detach /
 // create / edit / delete). Announces each result and restores focus after server round-trips.
 // onBack() returns to the board (focusing this card); onDeleted() returns to the board.
-export function createCardController(model, view, announce, {onBack, onDeleted, onItemDeleted} = {}) {
+// onAutoDone(title): checking the last item marked the card as done. onNotDone(): it is not done anymore.
+// onSaveFailed(error, message, afterReload) is main.js's screenLoader().saveFailed.
+export function createCardController(model, view, announce, { onBack, onDeleted, onItemDeleted, onAutoDone, onNotDone, onSaveFailed } = {}) {
     let palette = [];
     let current = null;
     const nameOf = (id) => (palette.find((l) => l.id === id) || {}).name || "the label";
@@ -17,37 +19,39 @@ export function createCardController(model, view, announce, {onBack, onDeleted, 
             await model.moveItem(id, unchecked[target].position);
             announce(`${delta < 0 ? "Moved up" : "Moved down"}: ${text}.`);
             view.focusItemAction(id, action);
-        } catch {
-            announce("Couldn't move the item — please try again.");
+        } catch (error) {
+            await onSaveFailed(error, "Couldn't move the item. Please try again.", () => view.focusItem(id));
         }
     }
 
     view.bindActions({
         back: () => onBack?.(),
-        save: async ({title, description, dueDate}) => {
-            if (!title) return;
+        save: async ({description, dueDate}) => {
             try {
-                await model.save({title, description, dueDate});
+                await model.save({description, dueDate});
                 announce("Card saved.");
-            } catch {
-                announce("Couldn't save the card — please try again.");
+                view.focusSaveNotes();
+                return true;
+            } catch (error) {
+                return onSaveFailed(error, "Couldn't save the card. Please try again.");
             }
         },
         delete: async () => {
             try {
                 await model.remove();
                 onDeleted?.(current.id, current.title);
-            } catch {
-                announce("Couldn't delete the card — please try again.");
+            } catch (error) {
+                await onSaveFailed(error, "Couldn't delete the card. Please try again.");
             }
         },
         toggleDone: async (completed) => {
             try {
                 await model.setDone(completed);
                 announce(completed ? "Marked done." : "Restored.");
+                if (!completed) onNotDone?.();
                 view.focusDoneToggle();
-            } catch {
-                announce("Couldn't update the card — please try again.");
+            } catch (error) {
+                await onSaveFailed(error, "Couldn't update the card. Please try again.", view.focusDoneToggle);
             }
         },
         addItem: async (text) => {
@@ -55,44 +59,51 @@ export function createCardController(model, view, announce, {onBack, onDeleted, 
                 await model.addItem(text);
                 announce("Item added.");
                 view.focusAddInput(); // consecutive adds flow without re-tabbing
-            } catch {
-                announce("Couldn't add the item — please try again.");
+                return true;
+            } catch (error) {
+                return onSaveFailed(error, "Couldn't add the item. Please try again.");
             }
         },
         toggleItem: async (id, checked) => {
             const item = (current.items ?? []).find((i) => i.id === id);
             const text = item ? item.text : "the item";
+            const wasDone = Boolean(current.completedAt);
             try {
                 await model.checkItem(id, checked);
                 const items = current.items ?? [];
                 const doneCount = items.filter((i) => i.checkedAt).length;
-                announce(`${checked ? "Checked" : "Un-checked"}: ${text} — ${doneCount} of ${items.length} done.`);
+                // The server marks the card as done with its last item, and takes it out again.
+                const isDone = Boolean(current.completedAt);
+                const cardNews = isDone === wasDone ? "" : isDone ? " Card marked as done. Undo available." : " Card is not done anymore.";
+                announce(`${checked ? "Checked" : "Un-checked"}: ${text}, ${doneCount} of ${items.length} done.${cardNews}`);
+                if (isDone && !wasDone) onAutoDone?.(current.title);
+                if (!isDone && wasDone) onNotDone?.();
                 if (checked) view.focusDoneStripToggle(); // the row left for the (maybe collapsed) strip
                 else view.focusItem(id);                  // the row is back among the unchecked
-            } catch {
-                announce("Couldn't update the item — please try again.");
+            } catch (error) {
+                await onSaveFailed(error, "Couldn't update the item. Please try again.", () => view.focusItem(id));
             }
         },
-        renameItem: async (id, text) => {
+        renameItem: async (id, typed) => {
             try {
-                await model.renameItem(id, text);
+                await model.renameItem(id, typed.trim(), () => view.closeRename(id, typed));
                 announce("Item renamed.");
                 view.focusRenameTrigger(id);
-            } catch {
-                announce("Couldn't rename the item — please try again.");
+            } catch (error) {
+                await onSaveFailed(error, "Couldn't rename the item. Please try again.", () => { view.focusRename(id); });
             }
         },
         toggleEditMode: () => {
             const on = view.toggleEditMode();
             announce(on ? "Edit mode on." : "Edit mode off.");
         },
-        saveTitle: async (text) => {
+        saveTitle: async (typed) => {
             try {
-                await model.save({ title: text, description: current.description, dueDate: current.dueDate });
+                await model.save({ title: typed.trim() }, () => view.closeRename("title", typed));
                 announce("Card renamed.");
                 view.focusTitleTrigger();
-            } catch {
-                announce("Couldn't rename the card — please try again.");
+            } catch (error) {
+                await onSaveFailed(error, "Couldn't rename the card. Please try again.", () => { view.focusRename("title"); });
             }
         },
         moveItemUp: (id) => moveItem(id, -1, "item-up"),
@@ -104,8 +115,8 @@ export function createCardController(model, view, announce, {onBack, onDeleted, 
                 await model.deleteItem(id);
                 onItemDeleted?.(id, text); // the coordinator shows the undo toast
                 view.focusAddInput();      // the row is gone — park focus on the add input
-            } catch {
-                announce("Couldn't delete the item — please try again.");
+            } catch (error) {
+                await onSaveFailed(error, "Couldn't delete the item. Please try again.", () => view.focusItem(id));
             }
         },
         attachLabel: async (id) => {
@@ -113,8 +124,8 @@ export function createCardController(model, view, announce, {onBack, onDeleted, 
                 await model.attachLabel(id);
                 announce(`Added label ${nameOf(id)}.`);
                 view.focusToggle(id);
-            } catch {
-                announce("Couldn't add the label — please try again.");
+            } catch (error) {
+                await onSaveFailed(error, "Couldn't add the label. Please try again.", () => view.focusToggle(id));
             }
         },
         detachLabel: async (id) => {
@@ -122,24 +133,32 @@ export function createCardController(model, view, announce, {onBack, onDeleted, 
                 await model.detachLabel(id);
                 announce(`Removed label ${nameOf(id)}.`);
                 view.focusToggle(id);
-            } catch {
-                announce("Couldn't remove the label — please try again.");
+            } catch (error) {
+                await onSaveFailed(error, "Couldn't remove the label. Please try again.", () => view.focusToggle(id));
             }
         },
         createLabel: async (name, colour) => {
             try {
                 await model.createLabel(name, colour);
                 announce(`Created label ${name}.`);
-            } catch {
-                announce("Couldn't create the label — please try again.");
+                return true;
+            } catch (error) {
+                if (error.labelCreated) {
+                    return onSaveFailed(error, "The label was created, but not added to the card. Choose it in the list.", () => { view.openPicker(); });
+                }
+                return onSaveFailed(error, "Couldn't create the label. Please try again.");
             }
         },
         editLabel: async (id, name, colour) => {
             try {
                 await model.editLabel(id, name, colour);
                 announce(`Updated label ${name}.`);
-            } catch {
-                announce("Couldn't update the label — please try again.");
+                return true;
+            } catch (error) {
+                if (error?.status === 404) {
+                    return onSaveFailed(error, "Couldn't update the label. It no longer exists.", view.openPicker);
+                }
+                return onSaveFailed(error, "Couldn't update the label. Please try again.");
             }
         },
         deleteLabel: async (id, name) => {
@@ -148,8 +167,8 @@ export function createCardController(model, view, announce, {onBack, onDeleted, 
                 await model.deleteLabel(id);
                 announce("Label deleted.");
                 view.focusPicker();
-            } catch {
-                announce("Couldn't delete the label — please try again.");
+            } catch (error) {
+                await onSaveFailed(error, "Couldn't delete the label. Please try again.", view.focusPicker);
             }
         },
     });

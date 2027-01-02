@@ -8,7 +8,7 @@
  * Opt in with <html data-palette="daily">.
  */
 [data-palette="daily"] {
-	/* Warm-charcoal surface ramp — pulled off purple toward warm grey. */
+	/* Warm-charcoal surface ramp, pulled off purple toward warm gray. */
 	--surface-1: #0f0c09;
 	--surface-2: #17120e;
 	--surface-3: #1c1813;
@@ -17,7 +17,7 @@
 
 	/* Ember accent — single source; soft / ghost / focus derive from it. */
 	--accent-rgb: 190 85 38;
-	--accent-strong-rgb: 210 100 50;
+	--accent-strong-rgb: 214 102 51;
 
 	/* Type skin — Space Grotesk headings, Figtree body (both bundled). */
 	--font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;

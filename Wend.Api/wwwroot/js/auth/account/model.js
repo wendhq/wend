@@ -9,13 +9,14 @@ export function createAccountModel() {
     password: { status: "editing", errors: [] },
     emailChange: { status: "editing", errors: [], newEmail: "" },
   };
+  let loaded = false; // the forms wait for the first load, or its redraw would empty them under the user
   const subscribers = [];
   const notify = (what) => subscribers.forEach((fn) => fn(state, what));
 
   return {
     subscribe(fn) {
       subscribers.push(fn);
-      fn(state, "all");
+      if (loaded) fn(state, "all");
     },
 
     // Called once, at mount. The address comes from the server rather than from anything cached,
@@ -23,6 +24,7 @@ export function createAccountModel() {
     async load() {
       const me = await api("/api/auth/me");
       state = { ...state, email: me?.email ?? "" };
+      loaded = true;
       notify("all");
     },
 

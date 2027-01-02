@@ -1,76 +1,98 @@
-import { api } from "../api.js";
+import { api, latestLoad, reloadAfterWrite } from "../api.js";
 import { capitaliseFirst } from "../text.js";
 
 // State for one card plus its board's label palette. Re-fetches after every change so the view
 // always shows server truth. No DOM. Subscribers get (card, palette).
-export function createCardModel(cardId) {
-  let card = { id: cardId, listId: 0, listTitle: "", boardId: 0, title: "", description: "", dueDate: null, position: 0, labels: [], items: [] };
+export function createCardModel(cardId, boardId) {
+  let card = null; // null until the first load, so an empty card is never shown
   let palette = [];
+  let lastSave = Promise.resolve(); // the newest save() of the card's own fields
   const subscribers = [];
   const notify = () => subscribers.forEach((fn) => fn(card, palette));
 
   return {
     subscribe(fn) {
       subscribers.push(fn);
-      fn(card, palette);
+      if (card) fn(card, palette);
     },
-    async load() {
-      card = await api(`/api/cards/${cardId}`);
-      palette = await api(`/api/boards/${card.boardId}/labels`);
-      notify();
-    },
-    // description is left exactly as typed: notes are prose, and prose is the writer's business.
-    async save({ title, description, dueDate }) {
-      await api(`/api/cards/${cardId}`, { method: "PUT", body: JSON.stringify({ title: capitaliseFirst(title), description, dueDate }) });
-      await this.load();
+    load: latestLoad(
+      () => Promise.all([api(`/api/cards/${cardId}`), api(`/api/boards/${boardId}/labels`)]),
+      ([nextCard, nextPalette]) => {
+        card = nextCard;
+        palette = nextPalette;
+        notify();
+      },
+    ),
+    // changes holds any of title, description and dueDate. The API takes all three at once, so one save
+    // waits for the one before it and starts from what that one saved. Otherwise it would put old values
+    // back. description keeps its first letter as typed: notes are prose, and prose is the writer's business.
+    // onSaved() runs before the reload, also in renameItem().
+    async save(changes, onSaved) {
+      const put = async () => {
+        const { title, description, dueDate } = { ...card, ...changes };
+        const next = { title: capitaliseFirst(title), description, dueDate };
+        await api(`/api/cards/${cardId}`, { method: "PUT", body: JSON.stringify(next) });
+        card = { ...card, ...next }; // the next save starts here, also when the reload fails
+      };
+      const mine = lastSave.then(put, put); // also after one that failed
+      lastSave = mine;
+      await mine;
+      onSaved?.();
+      await reloadAfterWrite(() => this.load());
     },
     async setDone(completed) {
       await api(`/api/cards/${cardId}/complete`, { method: "PUT", body: JSON.stringify({ completed }) });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
     async addItem(text) {
       await api(`/api/cards/${cardId}/checklist-items`, { method: "POST", body: JSON.stringify({ text: capitaliseFirst(text) }) });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
     async checkItem(id, checked) {
       await api(`/api/checklist-items/${id}/check`, { method: "PUT", body: JSON.stringify({ checked }) });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
-    async renameItem(id, text) {
+    async renameItem(id, text, onSaved) {
       await api(`/api/checklist-items/${id}`, { method: "PUT", body: JSON.stringify({ text: capitaliseFirst(text) }) });
-      await this.load();
+      onSaved?.();
+      await reloadAfterWrite(() => this.load());
     },
     async moveItem(id, position) {
       await api(`/api/checklist-items/${id}/move`, { method: "PUT", body: JSON.stringify({ position }) });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
     async deleteItem(id) {
       await api(`/api/checklist-items/${id}`, { method: "DELETE" });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
     async remove() {
       await api(`/api/cards/${cardId}`, { method: "DELETE" });
     },
     async attachLabel(labelId) {
       await api(`/api/cards/${cardId}/labels`, { method: "POST", body: JSON.stringify({ labelId }) });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
     async detachLabel(labelId) {
       await api(`/api/cards/${cardId}/labels/${labelId}`, { method: "DELETE" });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
     async createLabel(name, colour) {
-      const label = await api(`/api/boards/${card.boardId}/labels`, { method: "POST", body: JSON.stringify({ name: capitaliseFirst(name), colour }) });
-      await api(`/api/cards/${cardId}/labels`, { method: "POST", body: JSON.stringify({ labelId: label.id }) }); // auto-attach
-      await this.load();
+      const label = await api(`/api/boards/${boardId}/labels`, { method: "POST", body: JSON.stringify({ name: capitaliseFirst(name), colour }) });
+      try {
+        await api(`/api/cards/${cardId}/labels`, { method: "POST", body: JSON.stringify({ labelId: label.id }) }); // auto-attach
+      } catch (error) {
+        error.labelCreated = true; // trying again would make a second one
+        throw error;
+      }
+      await reloadAfterWrite(() => this.load());
     },
     async editLabel(id, name, colour) {
       await api(`/api/labels/${id}`, { method: "PUT", body: JSON.stringify({ name: capitaliseFirst(name), colour }) });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
     async deleteLabel(id) {
       await api(`/api/labels/${id}`, { method: "DELETE" });
-      await this.load();
+      await reloadAfterWrite(() => this.load());
     },
   };
 }

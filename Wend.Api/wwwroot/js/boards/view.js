@@ -1,11 +1,15 @@
-// Renders boards (labelled controls) and forwards events via data-action. No fetch, no logic.
-// Holds only transient rename UI state — the card/checklist inline-rename pattern (replaces prompt).
 import { escapeHtml } from "../escape.js";
+import { formatDate } from "../text.js";
+import { icon } from "/design-system/components/icons.js";
+import { pictureTint, lineWidth, countFacts, openName } from "./picture.js";
+import { renderMenu, bindMenus, isMenuOpen } from "../menu.js";
+import { renderAddForm, bindAddForms, focusAddForm, isTyping, oneAtATime, takeDrafts, putDrafts } from "../add-form.js";
 
+// The boards page: a tile per board, with the board in miniature, and "Add board" as the last tile.
+// No fetch, no logic. Holds only which board is being renamed.
 export function createBoardsView(root) {
   let lastBoards = [];
-  const ui = { renamingId: null }; // board id being renamed, or null
-  let h = {};
+  const ui = { renamingId: null };
 
   function render(boards) {
     lastBoards = boards;
@@ -13,104 +17,132 @@ export function createBoardsView(root) {
   }
 
   function paint() {
-    const items = lastBoards.length
-      ? lastBoards
-          .map((b) =>
-            ui.renamingId === b.id
-              ? `
-        <li>
-          <form class="rename-form" data-action="save-rename" data-id="${b.id}">
-            <input name="text" value="${escapeHtml(b.title)}" aria-label="Board name" maxlength="200" required />
-            <button type="submit">Save</button>
-          </form>
-        </li>`
-              : `
-        <li>
-          <button class="board-open" data-action="open" data-id="${b.id}"
-            aria-label="Open board: ${escapeHtml(b.title)}">${escapeHtml(b.title)}</button>
-          <button data-action="rename" data-id="${b.id}"
-            aria-label="Rename board: ${escapeHtml(b.title)}">Rename</button>
-          <button data-action="delete" data-id="${b.id}"
-            aria-label="Delete board: ${escapeHtml(b.title)}">Delete</button>
-        </li>`
-          )
-          .join("")
-      : `<li class="empty">No boards yet — add one above.</li>`;
-
+    const drafts = takeDrafts(root);
     root.innerHTML = `
-      <form class="board-form" data-action="create">
-        <input name="title" aria-label="New board name" placeholder="New board…" required />
-        <button type="submit">Add board</button>
-      </form>
-      <ul class="board-list">${items}</ul>`;
+      <div class="boards-view" style="--cells:${lastBoards.length + 1}">
+      <h1 class="boards-heading" tabindex="-1">Boards</h1>
+      ${lastBoards.length ? "" : `<p class="empty boards-empty">A board holds one project: lists, and the cards you move between them. Add your first one here.</p>`}
+      <ul class="board-tiles">
+        ${lastBoards.map(renderTile).join("")}
+        <li class="board-tile board-tile-add">
+          ${renderAddForm({ key: "board", action: "create", buttonText: "Add board", buttonName: "Add board", inputName: "New board name" })}
+        </li>
+      </ul>
+      </div>`;
+    putDrafts(root, drafts);
   }
 
-  function focusNewBoardInput() {
-    root.querySelector(".board-form input")?.focus();
+  function renderPicture(lists) {
+    const labels = (colours) => colours.length
+      ? `<span class="picture-labels">${colours.map((c) => `<span class="label-chip--${c}"></span>`).join("")}</span>` : "";
+    const card = ({ titleLength, done, labelColours }) =>
+      `<span class="picture-card${done ? " is-done" : ""}">${labels(labelColours)}<span class="picture-line" style="inline-size:${lineWidth(titleLength)}%"></span></span>`;
+    const columns = lists.map(({ cards }) => `<span class="picture-list">${cards.map(card).join("")}</span>`).join("");
+    return `<span class="board-picture label-chip--${pictureTint(lists)}" aria-hidden="true">${columns || `<span class="picture-empty">No lists yet</span>`}</span>`;
   }
 
-  // Send focus to a specific board's Open button (used when returning from its view).
-  function focusOpen(id) {
-    root.querySelector(`[data-action="open"][data-id="${id}"]`)?.focus();
+  function renderTile(board) {
+    const { id, title, nextDue, lists } = board;
+    const name = escapeHtml(title);
+    if (ui.renamingId === id) {
+      return `
+        <li class="board-tile is-renaming">
+          ${renderPicture(lists)}
+          <form class="rename-form" data-action="save-rename" data-id="${id}">
+            <input class="input" name="text" data-draft="rename-${id}" value="${name}" aria-label="Board name" maxlength="200" required />
+            <button type="submit" class="btn btn-primary">Save</button>
+          </form>
+        </li>`;
+    }
+    return `
+        <li class="board-tile">
+          <button type="button" class="board-open" data-action="open" data-id="${id}" aria-label="${escapeHtml(openName(board))}">
+            ${renderPicture(lists)}
+            <span class="board-text">
+              <span class="board-name">${name}</span>
+              <span class="board-facts">
+                ${countFacts(board).map((fact) => `<span>${fact}</span>`).join("")}
+                ${nextDue ? `<span class="board-due">${icon("calendar", { size: 14 })}Due ${formatDate(nextDue)}</span>` : ""}
+              </span>
+            </span>
+          </button>
+          ${renderMenu({
+            id: `menu-board-${id}`,
+            name: `More actions: ${title}`,
+            items: [
+              { action: "rename", label: "Rename", data: { id } },
+              { action: "delete", label: "Delete", data: { id } },
+            ],
+          })}
+        </li>`;
   }
 
-  function focusRenameTrigger(id) {
-    root.querySelector(`[data-action="rename"][data-id="${id}"]`)?.focus();
-  }
+  // ---- Focus ----
 
-  // Enter / leave inline rename (no server): flip ui + repaint + place focus.
+  function focusOn(selector) {
+    if (isTyping()) return;
+    (root.querySelector(selector) ?? root.querySelector(".boards-heading"))?.focus();
+  }
+  function focusHeading() { focusOn(".boards-heading"); }
+  function focusOpen(id) { focusOn(`[data-action="open"][data-id="${id}"]`); } // the heading when it is deleted
+  function focusBoardMenu(id) { focusOn(`[popovertarget="menu-board-${id}"]`); }
+  function focusAddBoard() { focusAddForm(root, "board"); }
+
   function startRename(id) {
     ui.renamingId = id;
     paint();
-    root.querySelector(".rename-form input")?.select();
+    root.querySelector(`[data-draft="rename-${id}"]`)?.select();
   }
-  function cancelRename() {
-    const id = ui.renamingId;
+  function cancelRename(id) {
     ui.renamingId = null;
     paint();
-    if (id != null) focusRenameTrigger(id);
-    else focusNewBoardInput();
+    focusBoardMenu(id);
+  }
+  // The form stays until its name is saved, so a redraw or a failed save keeps the typed text. Call this
+  // between the save and the reload, and the redraw shows the name again. typed is what was sent: text
+  // typed after that keeps the form open.
+  function closeRename(id, typed) {
+    const input = root.querySelector(`[data-draft="rename-${id}"]`);
+    if (ui.renamingId === id && (!input || input.value === typed)) ui.renamingId = null;
+  }
+  // After a failed save. Without the form, Escape closed it.
+  function focusRename(id) {
+    const input = root.querySelector(`[data-draft="rename-${id}"]`);
+    if (input) focusOn(`[data-draft="rename-${id}"]`);
+    else focusBoardMenu(id);
   }
 
-  function bindActions(handlers) {
-    h = handlers;
+  // ---- Events ----
 
-    root.addEventListener("submit", async (e) => {
-      const action = e.target.dataset.action;
+  function bindActions(handlers) {
+    const once = oneAtATime();
+    bindMenus(root);
+    bindAddForms(root, (form, title) => handlers.create(title));
+
+    root.addEventListener("submit", (e) => {
+      if (e.target.dataset.action !== "save-rename") return;
       e.preventDefault();
-      if (action === "create") {
-        const title = e.target.title.value.trim();
-        const submit = e.target.querySelector("button[type=submit]");
-        submit.disabled = true;
-        try {
-          await h.create(title);
-        } finally {
-          submit.disabled = false;
-        }
-      } else if (action === "save-rename") {
-        const text = e.target.elements["text"].value.trim(); // elements[] — f.text/f.name would hit form attrs
-        if (!text) return;
-        ui.renamingId = null;
-        await h.rename(Number(e.target.dataset.id), text);
-      }
+      const typed = e.target.elements.text.value;
+      const id = Number(e.target.dataset.id);
+      if (typed.trim()) once(id, () => handlers.rename(id, typed));
     });
 
     root.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-action]");
-      if (!btn || btn.dataset.action === "create" || btn.dataset.action === "save-rename") return;
-      const id = Number(btn.dataset.id);
-      if (btn.dataset.action === "open") h.open(id);
-      else if (btn.dataset.action === "rename") startRename(id);
-      else if (btn.dataset.action === "delete") h.delete(id);
+      const button = e.target.closest("button[data-action]");
+      const id = Number(button?.dataset.id);
+      switch (button?.dataset.action) {
+        case "open": return handlers.open(id);
+        case "rename": return startRename(id);
+        case "delete": return handlers.delete(id);
+      }
     });
 
     root.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && ui.renamingId != null) {
-        e.stopPropagation();
-        cancelRename();
-      }
+      if (e.key !== "Escape" || isMenuOpen()) return; // the browser closes the menu by itself
+      const form = e.target.closest(".rename-form");
+      if (form) cancelRename(Number(form.dataset.id));
     });
   }
 
-  return { render, focusNewBoardInput, focusOpen, focusRenameTrigger, bindActions };
+  return { render, bindActions, focusHeading, focusOpen, focusBoardMenu, focusAddBoard, closeRename, focusRename };
 }

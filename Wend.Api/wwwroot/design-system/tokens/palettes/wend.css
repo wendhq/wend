@@ -9,6 +9,7 @@
 	--accent-rgb: 16 181 194;
 	--accent-strong-rgb: 52 198 210;
 	--secondary-rgb: 82 224 182;
+	--danger-rgb: 229 72 77;
 
 	/* Brand ground — Wend's own dark surface ramp. */
 	--surface-1: #0d1117;
@@ -17,10 +18,11 @@
 	--surface-4: #222c3c;
 	--surface-5: #2a3648;
 
-	/* Control boundary (SC 1.4.11, see colors.css) — the base value only reaches
-	   2.7:1 on this lifted ground, so wend carries its own: 3.44:1 on the page,
-	   3.15:1 on the --surface-2 field. */
-	--control-border: #536a8e;
+	/* Control boundary (SC 1.4.11, see colors.css). The :root value reaches only
+	   2.80:1 on --card-bg and 2.49:1 on --elevated-bg on this lifted ground, so wend
+	   carries its own: 4.04:1 on the page, 3.70:1 on the --surface-2 field, 3.37:1
+	   on --card-bg and 3.00:1 on --elevated-bg. */
+	--control-border: #5c759d;
 
 	/* Canonical brand constants + signature gradient (mode-independent). */
 	--wend-bg: #0d1117;
@@ -36,6 +38,7 @@
 	--accent-rgb: 14 142 153;
 	--accent-strong-rgb: 10 110 120;
 	--secondary-rgb: 43 158 124;
+	--danger-rgb: 198 42 47;
 
 	/* Solid-button ink — the light-mode cyan is too light for white text at
 	   AA contrast, so the button fill deepens (button-only, same hue) while

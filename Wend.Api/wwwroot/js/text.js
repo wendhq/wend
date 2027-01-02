@@ -16,3 +16,15 @@ export function capitaliseFirst(value) {
   if (/^[a-z][A-Z]/.test(text)) return text;
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+/** "1 card", "2 cards". */
+export const countOf = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/**
+ * "2027-01-05" becomes "05.01.2027". Splits the string and never goes through Date, so no time zone
+ * can shift the day. No date, or something that isn't one, gives an empty string.
+ */
+export function formatDate(iso) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
+  return parts ? `${parts[3]}.${parts[2]}.${parts[1]}` : "";
+}

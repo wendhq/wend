@@ -19,6 +19,11 @@
 	border-color: var(--border-strong);
 	box-shadow: var(--shadow-sm);
 }
+/* --text-faint falls under 4.5:1 on --elevated-bg in some palettes. */
+.card-hover:hover :is(small, .text-faint),
+.panel-hover:hover :is(small, .text-faint) {
+	color: var(--text-muted);
+}
 .surface {
 	background: var(--panel-bg);
 	border: 1px solid var(--border-soft);

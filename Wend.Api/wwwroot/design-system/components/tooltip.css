@@ -1,0 +1,123 @@
+/* Tooltip for icon-only controls (docs/specs/2026-10-17-site-footer.md § 3.4).
+   The control's hidden text carries the name; the tip repeats it for mouse users
+   and is aria-hidden, so a screen reader hears the name once. Markup, inside a
+   control that carries class="tip-host":
+     <span class="tip tip-above" aria-hidden="true"><span class="tip-bubble">Light</span></span>
+   Position: below by default. .tip-above for controls near the bottom of the
+   screen (a footer). .tip-start and .tip-end align to the control's start or end
+   edge instead of its center, for the first and last control at a page edge, so a
+   bubble never leaves the viewport. That is the fallback placement; browsers with
+   anchor positioning use the @supports block at the end of this file instead.
+   Hover shows a tip on pointer devices only, so a tap on a phone never leaves one
+   behind. Focus shows a tip on every device: a tap never gives a button
+   :focus-visible, and a keyboard on a tablet deserves the name too. A tip appears
+   at once, with no transition, so prefers-reduced-motion has nothing to switch
+   off. Escape (tooltip.js) sets data-tips="hidden" on the container, which hides
+   its tips until the pointer or focus returns to a host (WCAG 1.4.13). */
+.tip-host {
+	position: relative;
+}
+.tip {
+	display: none;
+	position: absolute;
+	inset-block-start: 100%;
+	inset-inline-start: 50%;
+	translate: -50% 0;
+	z-index: var(--z-dropdown);
+	/* The gap is the tip's own transparent padding, so the pointer can move from
+	   the control onto the bubble without the tip closing (WCAG 1.4.13, hoverable). */
+	padding-block-start: var(--space-2);
+}
+.tip-above {
+	inset-block-start: auto;
+	inset-block-end: 100%;
+	padding-block-start: 0;
+	padding-block-end: var(--space-2);
+}
+.tip-start {
+	inset-inline-start: 0;
+	translate: none;
+}
+.tip-end {
+	inset-inline-start: auto;
+	inset-inline-end: 0;
+	translate: none;
+}
+.tip-bubble {
+	display: block;
+	padding: var(--space-1) var(--space-2);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface-3);
+	color: var(--text);
+	box-shadow: var(--shadow-md);
+	font-size: var(--text-sm);
+	font-weight: 400;
+	line-height: 1.4;
+	letter-spacing: normal;
+	text-transform: none;
+	white-space: nowrap;
+}
+.tip-host:focus-visible > .tip {
+	display: block;
+}
+@media (hover: hover) and (pointer: fine) {
+	.tip-host:hover > .tip {
+		display: block;
+	}
+}
+/* Escape. Same specificity as the two show rules (0,3,0) and after both, so it
+   wins; a plain [data-tips="hidden"] .tip would lose to them. */
+[data-tips="hidden"] .tip-host > .tip {
+	display: none;
+}
+@media (forced-colors: active) {
+	/* Background and shadow are dropped; a border keeps the bubble off the canvas. */
+	.tip-bubble {
+		border: 1px solid CanvasText;
+	}
+}
+/* Anchor positioning (Chrome 131, Firefox 147, Safari 26.2). The tip leaves its
+   host's box and is placed against the viewport, so the browser flips it to the
+   other side when there is no room and shifts it inward at a screen edge. The
+   rules above stay as the fallback for older browsers, where tip-above,
+   tip-start and tip-end still do the placing. Here tip-above only sets the
+   preferred side. anchor-scope keeps each tip on its own host, since every host
+   uses the same anchor name. The gap is padding on both block sides, so the
+   pointer can still cross onto the bubble after a flip (WCAG 1.4.13). The tip
+   hides when its host scrolls out of view, so it never floats over a panel edge.
+   An ancestor with transform, translate, scale, rotate, perspective, filter,
+   backdrop-filter, contain: layout or paint, or will-change on one of those
+   becomes the tip's frame instead of the viewport, and the tip is kept inside
+   it. Inside a dialog that only means the tip flips within the dialog. On the
+   host itself it puts the tip on the control, so a host never carries one of
+   those, in any state; .btn's press scale is switched off below. */
+/* deferred: the far-side padding is an 8 px strip past the bubble that still
+   hovers and clicks the host; give the bubble a host-side margin through
+   @container anchored(fallback: flip-block) once Firefox and Safari ship it. */
+@supports (anchor-scope: all) and (position-area: block-end) and (position-visibility: anchors-visible) {
+	.tip-host {
+		anchor-name: --tip-host;
+		anchor-scope: --tip-host;
+	}
+	/* (0,3,0) beats the press scale on .btn:active (0,2,0). */
+	.btn.tip-host:active {
+		transform: none;
+	}
+	.tip,
+	.tip-above,
+	.tip-start,
+	.tip-end {
+		position: fixed;
+		position-anchor: --tip-host;
+		position-area: block-end;
+		position-try-fallbacks: flip-block;
+		position-visibility: anchors-visible;
+		inset: auto;
+		translate: none;
+		padding-block: var(--space-2);
+	}
+	.tip-above {
+		position-area: block-start;
+	}
+}

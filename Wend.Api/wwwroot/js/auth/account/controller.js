@@ -10,9 +10,8 @@ export function createAccountController(model, view, announce, { onBack } = {}) 
   model.subscribe((state, what) => {
     if (what === "all") {
       view.render(state);
-      // Every whole-shell render refocuses the heading, not just the first. There are exactly two
-      // (mount, then load resolving), and the second rebuilds the element the first focused, so
-      // without this, focus lands on <body> a moment after arriving.
+      // The one whole-shell render, when the load answers. The button that led here is gone by then,
+      // so without this, focus stays on <body>.
       view.focusHeading();
       return;
     }

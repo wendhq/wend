@@ -3,76 +3,531 @@
    focus rings and base element styling. This file is layout only; the polish slice
    adopts design-system component classes. */
 
-.list-form {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-}
-.list-form input { flex: 1; }
+/* ---- Wide screens --------------------------------------------------------- */
 
-/* Lists: stacked on mobile, horizontal columns on wider screens (mobile-first). */
+/* Text, buttons and spacing grow with the window: 16 px up to about 1920 px wide, 20 px at 3440. In
+   percent, so the text size set in the browser still counts. */
+html { font-size: clamp(100%, 68.4% + 0.263vw, 125%); }
+
+/* What gets focus at the edge of the window scrolls in with its focus ring, or the box around it. */
+html { scroll-padding-block: var(--space-4); }
+
+/* The lists of a board and the tiles of the boards page share the width. --cells is how many there are,
+   set by the view, and --cell is the widest one should get. With too few to fill the window they are
+   centered. When 14rem or less would be left over they fill it instead, so the edges line up with the
+   header and don't just miss it. */
+@media (min-width: 768px) {
+  #app:has(.board-view, .boards-view) { max-width: none; }
+  .board-view,
+  .boards-view {
+    --cap: calc(var(--cells) * var(--cell));
+    margin-inline: auto;
+    max-inline-size: max(var(--cap), min(100%, (var(--cap) + 14rem - 100%) * 999));
+  }
+  .board-view { --cell: 28rem; }
+  .boards-view { --cell: 34rem; }
+}
+
+/* ---- Board --------------------------------------------------------------- */
+
+.board-view { display: flex; flex-direction: column; }
+
+/* Above the title on a phone. From 768 px it stands to the left of the title, with the two centered on
+   each other. --gutter is the column on the far left where the button stands alone: as wide as the
+   button, or wider when the page is centered. */
+.back-link { align-self: flex-start; justify-self: start; margin-block-end: var(--space-5); }
+.settings-view,
+.account-view { display: grid; grid-template-columns: minmax(0, 1fr); }
+
+@media (min-width: 768px) {
+  #app:has(.card-view, .settings-view, .account-view) { max-width: none; }
+  .board-view,
+  .card-view,
+  .settings-view,
+  .account-view { --gutter: minmax(max-content, 1fr); display: grid; }
+  .back-link {
+    grid-area: 1 / 1;
+    margin-block: calc((var(--control-height) - var(--button-height)) / 2) 0;
+    margin-inline-end: var(--space-5);
+  }
+
+  /* The lists keep the full width, so as many as possible fit in a row. */
+  .board-view { grid-template-columns: max-content minmax(0, 1fr); }
+  .board-view > :not(.back-link, .board-top) { grid-column: 1 / -1; }
+
+  .settings-view,
+  .account-view { grid-template-columns: var(--gutter) minmax(0, 36rem) minmax(0, 1fr); }
+  .settings-view > :not(.back-link),
+  .account-view > :not(.back-link) { grid-column: 2; }
+}
+
+/* The name, and "Add list" on small screens. Its open form takes the row under the name. */
+.board-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-5);
+}
+.board-heading {
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+  padding-block: calc((var(--control-height) - 1lh) / 2); /* first line level with "Add list" */
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.board-top .add-slot:has(.add-form:not([hidden])) { flex-basis: 100%; }
+
+/* Small screens show one list at a time, picked here. */
+.list-switcher-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+.list-switcher-label { font-weight: 600; }
+.list-switcher { flex: 1; min-inline-size: 0; }
+.list-card { display: none; }
+.list-card.is-current { display: flex; }
+.board-view .empty { margin-block-end: var(--space-3); }
+.list-add { display: none; } /* small screens have "Add list" in .board-top */
+
 .list-columns {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.875rem;
 }
 
 .list-card {
-  border: 1px solid;
-  border-color: color-mix(in srgb, currentColor 15%, transparent);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-  display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
 }
 
-.list-title { font-weight: 600; margin: 0; font-size: inherit; } /* an <h3> labelling its list region — neutralise heading defaults */
-
-.list-actions {
-  display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
+/* 0.8125rem is a card's border plus its padding, so the list name starts where the card titles do. The
+   1px at the end is that border again, which puts all the menu dots in one column. */
+.list-head { display: flex; align-items: center; gap: var(--space-2); padding-inline: 0.8125rem 1px; }
+.list-title {
+  min-inline-size: 0;
+  padding-block: var(--space-2);
+  color: var(--text); /* the design system mutes an h2 */
+  font-size: var(--text-lg);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
-
-/* Mobile single-list switcher: view one list at a time; all columns show at ≥768px. */
-.list-switcher-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
-.list-switcher-label { font-weight: 600; }
-.list-switcher { flex: 1; min-height: 44px; max-width: 100%; }
-.list-columns > .list-card { display: none; }
-.list-columns > .list-card.is-current { display: flex; }
+.list-count { margin-inline-end: auto; color: var(--text-faint); font-size: var(--text-sm); }
+.list-head .rename-form { padding-block: var(--space-1); }
 
 @media (min-width: 768px) {
+  /* As many lists in a row as fit, and the rest on rows below. The gap between rows is bigger, so a row
+     reads as a row also when its lists differ in height. */
   .list-columns {
-    flex-direction: row;
-    align-items: flex-start;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+    align-items: start;
+    gap: 2.5rem var(--space-4);
   }
-  .list-card { flex: 0 0 16rem; }
+  .list-card { display: flex; }
   .list-switcher-row { display: none; }
-  .list-columns > .list-card { display: flex; } /* every column visible on desktop */
+
+  /* As wide as a list, so a new list lands where its form was. */
+  .list-add {
+    display: block;
+    min-inline-size: 0;
+    padding: var(--space-2);
+    border: 1px dashed var(--control-border);
+    border-radius: var(--radius-lg);
+  }
+  .list-add .add-button { inline-size: 100%; border-color: transparent; }
 }
 
-/* The heading takes the free space so the chrome controls stay grouped at the end. With
-   space-between and three children, adding Sign out pushed Settings into the middle of the bar. */
+/* ---- Checkboxes and radio buttons ---------------------------------------- */
+
+/* Drawn here because the browser's own empty box is a gray block in dark mode. The label or the row
+   around it is the 44 px target. Forced colors keeps the browser's own, which follows its palette. */
+@media (forced-colors: none) {
+  input:is([type="checkbox"], [type="radio"]) {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    cursor: pointer;
+  }
+  input[type="radio"] { border-radius: var(--radius-pill); }
+  input:is([type="checkbox"], [type="radio"]):hover { border-color: var(--text); }
+  input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--accent-solid); background: var(--accent-solid); }
+  input:is([type="checkbox"], [type="radio"]):checked::before { content: ""; background: var(--on-accent); }
+  input[type="checkbox"]:checked::before {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    clip-path: polygon(14% 47%, 5% 58%, 39% 88%, 96% 22%, 85% 13%, 38% 67%);
+  }
+  input[type="radio"]:checked::before { inline-size: 0.5rem; block-size: 0.5rem; border-radius: var(--radius-pill); }
+}
+input:is([type="checkbox"], [type="radio"]) { flex: none; inline-size: 1.5rem; block-size: 1.5rem; margin: 0; }
+input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
+
+/* ---- Cards on the board -------------------------------------------------- */
+
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.card-list:not(:has(.card-item)) { display: none; }
+/* The line divides cards from the Done strip. Without cards there is nothing to divide. */
+.card-list:not(:has(.card-item)) + .done-strip { border-top: 0; padding-top: 0; }
+
+/* --surface-3 and not --card-bg, which is the same white as the list in light mode. */
+.card-item {
+  display: flex;
+  align-items: flex-start;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+}
+.card-item:hover { border-color: var(--control-border); }
+
+/* Being moved with the arrow keys. A real outline, so forced colors shows it too. */
+.card-item.is-moving {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-3));
+  scroll-margin: var(--space-4); /* room for the outline when a step scrolls */
+}
+
+/* Focus stays on the title button the whole time, so the outline above is its focus ring too. */
+.card-item.is-moving .card-chip:focus-visible { outline: none; box-shadow: none; }
+
+.card-item.is-dragging { opacity: 0.5; }
+
+/* Where a dragged card lands. Drawn in the gap between two cards, so nothing moves. */
+[data-drop] { position: relative; }
+[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  block-size: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-strong);
+}
+[data-drop="before"]::after { inset-block-start: -7px; }
+[data-drop="after"]::after { inset-block-end: -7px; }
+@media (forced-colors: active) {
+  [data-drop]::after { background: Highlight; forced-color-adjust: none; }
+}
+
+/* The whole left part opens the card. */
+.card-chip {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0.625rem 0 0.625rem 0.75rem;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-align: start;
+}
+.card-chip-labels { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.card-title { font-size: 0.9375rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.card-due,
+.card-checklist { display: inline-flex; align-items: center; gap: var(--space-1); }
+.card-facts .card-progress { flex: 1 1 2rem; block-size: 3px; }
+
+/* A 44 px target around a 24 px box. */
+.card-done-hit {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  cursor: pointer;
+}
+.card-done-hit + .card-chip { padding-inline-start: 0; }
+
+/* ---- Boards page --------------------------------------------------------- */
+
+.boards-empty { max-inline-size: 60ch; text-wrap: balance; margin-block-end: var(--space-4); }
+
+.board-tiles {
+  container-type: inline-size;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-3);
+}
+/* A row on a phone: picture, text, menu. From 768 px the picture is on top. The open button covers the
+   whole tile and lends its grid to its parts, so the menu can sit beside the text and on top of the
+   button. No overflow: hidden, it would clip the focus ring. */
+.board-tile {
+  --tile-corner: calc(var(--radius-lg) - 1px);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  min-inline-size: 0;
+  min-block-size: 5.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+.board-tile:hover { border-color: var(--control-border); }
+.board-open {
+  grid-area: 1 / 1 / -1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  min-inline-size: 0;
+  padding: 0;
+  border-radius: var(--tile-corner);
+  color: var(--text);
+  text-align: start;
+}
+.board-text {
+  grid-column: 2;
+  align-self: center;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) 0 var(--space-2) var(--space-3); /* the menu button brings its own space */
+}
+.board-name { font-weight: 600; overflow-wrap: anywhere; }
+.board-facts { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); color: var(--text-muted); font-size: 0.8125rem; }
+.board-due { display: inline-flex; align-items: center; gap: var(--space-1); }
+.board-tile .menu-button { grid-column: 3; grid-row: 1; align-self: center; margin-inline-end: var(--space-1); }
+.board-tile .rename-form {
+  grid-column: 1 / -1;
+  flex-wrap: wrap; /* Save goes under the input at 200 % text */
+  align-content: center;
+  padding: var(--space-3);
+}
+.board-tile .rename-form .input { flex: 1 1 8rem; }
+
+/* The board in miniature. Hidden until there is room for it beside the text, also with large text. */
+.board-picture {
+  display: none;
+  grid-column: 1;
+  inline-size: 6.5rem;
+  gap: 3px;
+  padding: var(--space-2);
+  border-start-start-radius: var(--tile-corner);
+  border-end-start-radius: var(--tile-corner);
+  background: color-mix(in srgb, var(--chip) 16%, var(--surface-1));
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-align: center;
+  forced-color-adjust: none; /* the labels are background colors, which forced colors would remove */
+}
+.picture-list {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  max-inline-size: 50%; /* one list looks like a list, not like the whole board */
+  max-block-size: 4.5rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+.picture-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 3px;
+  background: var(--surface-4);
+}
+.picture-card.is-done { opacity: 0.45; }
+.picture-labels { display: flex; gap: 2px; }
+.picture-labels > span { flex: 0 1 1.125rem; block-size: 4px; border-radius: 2px; background: var(--chip); }
+.picture-line { block-size: 3px; border-radius: 2px; background: var(--text-faint); }
+.picture-empty { margin: auto; }
+/* A phone has room for three lists and one label per card. */
+.picture-list:nth-child(n + 4),
+.picture-labels > span:nth-child(n + 2) { display: none; }
+
+@container (min-width: 15rem) {
+  .board-tile:not(.is-renaming) .board-picture { display: flex; }
+}
+
+.board-tile-add { display: flex; padding: var(--space-2); border: 1px dashed var(--control-border); background: none; }
+.board-tile-add .add-slot { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
+.board-tile-add .add-button { flex: 1; border-color: transparent; }
+.board-tile-add .add-form { margin-block: auto; }
+
+@media (min-width: 768px) {
+  .board-tiles { gap: var(--space-4); }
+  .board-tile { grid-template: 10rem 1fr / 1fr auto; min-block-size: 14.75rem; }
+  .board-open { grid-template-rows: subgrid; }
+  .board-text { grid-area: 2 / 1; align-self: start; gap: var(--space-1); padding-block: var(--space-3); }
+  .board-tile .menu-button { grid-area: 2 / 2; align-self: start; margin-block-start: 2px; }
+  .board-tile .rename-form { grid-row: 2; }
+
+  .board-tile .board-picture {
+    display: flex;
+    grid-area: 1 / 1 / 2 / -1;
+    inline-size: auto;
+    gap: 6px;
+    padding: var(--space-3);
+    border-start-end-radius: var(--tile-corner);
+    border-end-start-radius: 0;
+    border-block-end: 1px solid var(--border);
+    font-size: 0.875rem;
+  }
+  .picture-list,
+  .picture-list:nth-child(n + 4) { display: flex; max-block-size: none; gap: 5px; padding: 5px; border-radius: 6px; }
+  .picture-card { gap: 5px; padding: 6px; border-radius: 4px; }
+  .picture-labels > span,
+  .picture-labels > span:nth-child(n + 2) { display: block; block-size: 5px; }
+  .picture-line { block-size: 4px; }
+}
+
+@media (min-width: 1920px) {
+  .board-tile { grid-template-rows: 13rem 1fr; }
+}
+
+/* ---- Card screen --------------------------------------------------------- */
+
+/* One column on a phone, in page order: title, rail, notes and checklist. */
+.card-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5) var(--space-4); }
+.card-view > * { min-inline-size: 0; }
+.card-view .back-link { margin-block-end: 0; }
+
+.card-heading { overflow-wrap: anywhere; }
+.rename-trigger {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.card-heading .rename-trigger { padding-block: calc((var(--control-height) - 1lh) / 2); } /* first line level with the back button */
+.rename-form { flex: 1; min-inline-size: 0; display: flex; gap: var(--space-2); }
+.rename-form .input { flex: 1; min-inline-size: 0; }
+.card-top .rename-form { margin-block-start: var(--space-2); }
+
+.card-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+.card-rail > * + * { border-block-start: 1px solid var(--border); padding-block-start: 1.25rem; }
+.rail-facts { display: flex; flex-direction: column; gap: var(--space-3); }
+.rail-facts dd { color: var(--text); overflow-wrap: anywhere; }
+/* Names of facts stand off from the facts. */
+.rail-label { margin-block-end: var(--space-1); color: var(--text-muted); font-family: inherit; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; line-height: 1.5; }
+.rail-actions { display: flex; flex-direction: column; gap: 0.625rem; }
+
+.card-main { display: flex; flex-direction: column; gap: 3rem; }
+.card-section-heading { margin-block-end: var(--space-2); font-size: var(--text-lg); }
+.card-notes { max-inline-size: 75ch; white-space: pre-wrap; overflow-wrap: anywhere; } /* keeps the user's line breaks */
+.card-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 1.25rem; }
+.card-field { display: flex; flex-direction: column; gap: var(--space-2); inline-size: 100%; }
+.card-field-name { font-size: var(--text-sm); font-weight: 600; }
+.card-detail [type="date"] { max-inline-size: 12rem; }
+.card-detail .textarea { field-sizing: content; } /* grows with the notes */
+
+/* Icon buttons have no border until hover, like the menu dots on the board. The last one in a row
+   moves its padding out, so its icon ends at the edge of the content. */
+.card-view .icon-btn { border-color: transparent; color: var(--text-muted); }
+.card-view .icon-btn:hover { border-color: var(--control-border); color: var(--text); }
+
+/* A long name wraps beside its buttons. They only go under it with very large text. */
+.label-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); }
+.label-toggle { flex: 1 1 6rem; min-inline-size: 0; max-inline-size: 100%; min-block-size: var(--control-height); display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.label-row-actions { display: flex; margin-inline: auto -0.75rem; }
+.label-create-open { justify-content: flex-start; text-align: start; padding-inline: 0; gap: 0.75rem; border-color: transparent; color: var(--text-muted); }
+.label-create-open:hover { color: var(--text); }
+.card-rail .label-chip { border-radius: 0.75rem; white-space: normal; overflow-wrap: anywhere; } /* the full name, also a long one */
+.label-form-actions .btn { padding-inline: var(--space-3); }
+.label-form .card-field { margin-block-end: var(--space-2); }
+
+.checklist-section { display: flex; flex-direction: column; gap: 0.875rem; }
+.checklist-section .done-strip { margin-block-start: var(--space-2); padding-block-start: 1.25rem; }
+.checklist-section .card-section-heading { margin-block-end: 0; }
+.checklist-count { color: var(--text-muted); font-weight: 400; }
+.checklist-row, .done-item-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-block-size: var(--control-height); }
+.done-item-row .icon-btn { margin-inline: auto -0.75rem; }
+.checklist-row .rename-trigger { flex: 1 1 7rem; inline-size: auto; }
+.checklist-check { flex: none; display: grid; place-items: center start; inline-size: 2rem; min-block-size: var(--control-height); cursor: pointer; }
+/* On a phone the buttons go under the input instead of squeezing it. */
+.checklist-row .rename-form { flex-basis: 12rem; }
+.item-actions { display: flex; flex-wrap: wrap; margin-inline: auto -0.75rem; }
+.item-form { display: flex; gap: var(--space-2); margin-block-start: var(--space-2); }
+.item-form .input { flex: 1; min-inline-size: 0; }
+
+@media (min-width: 768px) {
+  .card-view { grid-template: auto 1fr / max-content minmax(0, 1fr) 16.5rem; column-gap: 0; } /* the rail's column holds its margin too */
+  .card-top { grid-area: 1 / 2; }
+  .card-main { grid-area: 2 / 1 / auto / span 2; }
+  .card-rail { grid-area: 1 / 3 / span 2; align-self: start; margin-inline-start: var(--space-5); }
+}
+@media (min-width: 1024px) {
+  .card-view { grid-template-columns: var(--gutter) minmax(0, 39.5rem) 16.5rem minmax(0, 1fr); }
+  .card-main { grid-area: 2 / 2; }
+}
+@media (min-width: 1920px) {
+  .card-view { grid-template-columns: var(--gutter) minmax(0, 57.5rem) 22.5rem minmax(0, 1fr); }
+  .card-rail { margin-inline-start: 2.5rem; }
+}
+
+/* ---- "Add card" and "Add list" (js/add-form.js) --------------------------- */
+
+.add-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.list-card .add-button { inline-size: 100%; justify-content: flex-start; padding-inline-start: 0.75rem; border-color: transparent; color: var(--text-muted); }
+.list-card .add-button:hover { color: var(--text); }
+
 .app-header {
   padding: 1rem;
   border-bottom: 1px solid;
   border-color: color-mix(in srgb, currentColor 15%, transparent);
   display: flex;
+  flex-wrap: wrap; /* large text on a phone */
   align-items: center;
   gap: 0.5rem;
 }
 
-/* Settings screen. */
-.settings-view { display: flex; flex-direction: column; }
-.settings-heading { margin: 0 0 1rem; font-size: 1.25rem; }
+/* Settings screen. Each setting is a block with a line above it. */
+.settings-heading { margin-block-end: var(--space-5); }
+.setting { padding-block: var(--space-5); border-block-start: 1px solid var(--border); }
 .setting-row {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-3);
   align-items: center;
   min-height: 44px; /* touch target */
 }
@@ -81,17 +536,51 @@
 .setting-label { flex: 1; }
 .setting-select { width: auto; min-width: 8rem; }
 .setting-hint {
-  opacity: 0.7;
+  max-inline-size: 60ch;
+  margin-block-start: var(--space-1);
+  color: var(--text-muted);
   font-size: 0.9rem;
-  margin: 0.25rem 0 1rem;
+}
+label.setting-row + .setting-hint { padding-inline-start: calc(1.5rem + var(--space-3)); } /* under the text, not the box */
+/* The hint keeps clear of the select: more space under it on a phone, and its own column beside it from
+   768 px. 8rem is the width of the select. */
+.setting-row:has(.setting-select) + .setting-hint { margin-block-start: var(--space-3); }
+@media (min-width: 768px) {
+  .setting-row:has(.setting-select) + .setting-hint {
+    margin-block-start: var(--space-1);
+    margin-inline-end: calc(8rem + var(--space-5));
+  }
 }
 
 /* The auto end-margin takes the free space, so the chrome controls stay grouped at the end of the
-   bar. This replaced justify-content: space-between, which scattered them once Sign out made a
-   third child. */
-.app-header h1 {
-  margin: 0 auto 0 0;
-  font-size: 1.5rem;
+   bar. A link and not a heading: each screen has its own h1. */
+.app-logo {
+  --logo-1: #00c8e8;
+  --logo-2: #00a6cf;
+  --logo-3: #14d3c4;
+  --logo-4: #4ce4b8;
+  --logo-5: #a2f0c6;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: var(--control-height);
+  margin-inline-end: auto;
+  color: var(--text);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  text-decoration: none;
+}
+/* Darker, so the mark stands out on white. */
+[data-theme="light"] .app-logo {
+  --logo-1: #0aa3bd;
+  --logo-2: #087f97;
+  --logo-3: #0c9c93;
+  --logo-4: #2b9e7c;
+  --logo-5: #4dbb8c;
+}
+.app-logo-mark { flex: none; block-size: 1.125rem; inline-size: auto; }
+@media (forced-colors: active) {
+  .app-logo-mark path { fill: LinkText; stroke: LinkText; }
 }
 
 #app {
@@ -100,34 +589,7 @@
   padding: 1rem;
 }
 
-.board-form {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-}
-
-.board-form input {
-  flex: 1;
-}
-
-.board-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.board-list li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.empty {
-  opacity: 0.7;
-}
+.empty { color: var(--text-muted); }
 
 /* Screen-reader-only: present in the accessibility tree, invisible on screen. */
 .visually-hidden {
@@ -144,113 +606,14 @@
 
 @media (min-width: 768px) {
   #app { padding: 2rem; }
+  .app-header { padding-inline: 2rem; } /* same edges as the screen below it */
 }
-
-/* Board overview — the board name is a button that opens the board. */
-.board-open {
-  flex: 1;
-  text-align: left;
-}
-
-/* Board view (one board's lists). */
-.board-view { display: flex; flex-direction: column; }
-
-.back-link { align-self: flex-start; margin-bottom: 1rem; }
-
-.board-heading {
-  margin: 0 0 1rem;
-  font-size: 1.25rem;
-}
-
-/* Cards inside a list. */
-.card-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.card-chip {
-  width: 100%;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid;
-  border-color: color-mix(in srgb, currentColor 18%, transparent);
-  border-radius: 0.5rem;
-}
-
-/* A card = its open button (title) plus a row of move controls. */
-.card-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.card-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  flex-wrap: wrap;
-}
-
-/* ≥44px touch targets, matching the label controls. */
-.card-actions button,
-.card-actions .card-move-to {
-  min-height: 44px;
-}
-
-.card-move-to { max-width: 100%; }
-
-.card-due {
-  align-self: flex-start;
-  font-size: 0.7rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 20%, transparent);
-}
-
-.card-form {
-  display: flex;
-  gap: 0.4rem;
-}
-.card-form input { flex: 1; }
-
-/* Task view (one card). */
-.card-view { display: flex; flex-direction: column; }
-
-.card-list-name { margin: 0 0 1rem; }
-
-.card-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.card-detail .field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.card-detail textarea {
-  min-height: 6rem;
-  resize: vertical;
-  font: inherit;
-}
-
-.card-delete { align-self: flex-start; }
 
 /* ---- Labels ----------------------------------------------------------- */
 
-/* Curated palette. Each key sets a bright text colour (`--chip`) used for the
+/* Curated palette. Each key sets a bright text color (`--chip`) used for the
    label text, a faint same-hue wash behind it, and a matching border. The name
-   is always rendered, so colour is never the only signal. */
+   is always rendered, so color is never the only signal. */
 .label-chip {
   --chip: #aab6c6;
   display: inline-flex;
@@ -274,45 +637,32 @@
 .label-chip--lilac { --chip: #c3acff; }
 .label-chip--slate { --chip: #aab6c6; }
 
-/* Card-front label row (board view). */
-.card-chip-labels { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+/* The colors above are made for dark backgrounds: on white they reach 2:1 at best. These reach at
+   least 5.4:1 on a chip on a card. */
+[data-theme="light"] .label-chip { --chip: #475569; }
+[data-theme="light"] .label-chip--mint  { --chip: #095c45; }
+[data-theme="light"] .label-chip--cyan  { --chip: #0a626b; }
+[data-theme="light"] .label-chip--amber { --chip: #7a4f00; }
+[data-theme="light"] .label-chip--rose  { --chip: #a3213d; }
+[data-theme="light"] .label-chip--lilac { --chip: #5b3bb0; }
+[data-theme="light"] .label-chip--slate { --chip: #475569; }
 
 /* Task-view labels section + non-modal picker. */
-.labels-section { margin: 0.25rem 0 1rem; }
-.labels-attached { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
-.labels-empty { font-size: 0.8rem; opacity: 0.6; }
+.labels-attached { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.875rem; }
+.labels-empty { font-size: var(--text-sm); color: var(--text-muted); }
 
-.label-picker {
-  margin-top: 0.6rem;
-  padding: 0.6rem;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-  border-radius: 0.6rem;
-}
-.label-list { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
-.label-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.label-toggle { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; min-height: 44px; }
-.label-row-actions { display: flex; gap: 0.25rem; }
-.labels-toggle, .label-create-open, .label-row-actions button { min-height: 44px; }
+.label-picker { margin-top: var(--space-2); }
+.label-list { list-style: none; margin: 0; padding: 0; }
 
-/* Create / edit form (name + colour swatches). */
-.label-form .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.5rem; }
+/* Create / edit form (name + color swatches). */
 .swatches { display: flex; flex-wrap: wrap; gap: 0.5rem; border: 0; padding: 0; margin: 0 0 0.6rem; }
-.swatches legend { font-size: 0.8rem; opacity: 0.7; padding: 0; }
-.swatch { display: inline-flex; flex-direction: column; align-items: center; gap: 0.2rem; cursor: pointer; min-width: 44px; }
-.swatch-dot { width: 1.4rem; height: 1.4rem; border-radius: 50%; display: inline-block; background: var(--chip); }
-.swatch-name { font-size: 0.65rem; opacity: 0.75; }
-.label-form-actions { display: flex; gap: 0.5rem; }
+.swatches legend { font-size: var(--text-sm); font-weight: 600; padding: 0; }
+.swatch { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; min-inline-size: 44px; min-block-size: var(--control-height); cursor: pointer; }
+.swatch-dot { width: 1.4rem; height: 1.4rem; border-radius: 50%; display: inline-block; background: var(--chip); forced-color-adjust: none; }
+.swatch-name { font-size: 0.75rem; color: var(--text-muted); }
+.label-form-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 /* ---- Done -------------------------------------------------------------- */
-
-/* Active card: a leading done checkbox beside the open button, then the move row. */
-.card-row { display: flex; align-items: flex-start; gap: 0.4rem; }
-.card-row .card-chip { flex: 1; }
-.card-done-toggle { width: 1.5rem; height: 1.5rem; margin-top: 0.35rem; flex: none; }
-
-/* Card-detail done toggle. */
-.card-done { margin: 0 0 1rem; }
-.card-done-label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
 
 /* Shared strip disclosure — used by the per-list board Done strips and the checklist Done strip. */
 .done-toggle {
@@ -326,18 +676,16 @@
   border-radius: 0.5rem;
 }
 
-/* ---- Undo toast (uses the design-system .toast-region / .toast component) ---- */
+/* ---- Toasts (the design-system .toast-region / .toast component) ---- */
+/* The region sits before #app in the page, so a positioned part of a screen would cover it. */
+.toast-region { z-index: var(--z-toast); }
 .toast { align-items: center; }
-.toast-message { flex: 1; }
+.toast-message { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .toast-action,
-.toast-dismiss { min-height: 44px; }
-.toast-dismiss { min-width: 44px; }
+.toast-dismiss { min-block-size: var(--control-height); }
+.toast-dismiss { min-inline-size: var(--control-height); }
 
-/* Checklist progress on a card chip: a quiet count pill + a thin decorative bar. */
-.card-checklist {
-  font-size: 0.8rem;
-  opacity: 0.85;
-}
+/* Checklist progress: a thin decorative bar. */
 .card-progress {
   display: block;
   height: 4px;
@@ -357,19 +705,7 @@
   .card-progress-fill { background: CanvasText; }
 }
 
-/* Checklist section in the task view. */
-.checklist-section {
-  border: 1px solid;
-  border-color: color-mix(in srgb, currentColor 15%, transparent);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-  margin-bottom: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.checklist-header { display: flex; gap: 0.5rem; align-items: baseline; }
-.checklist-title { font-weight: 600; }
+/* Checklist rows on the card screen. */
 .checklist-items, .done-items {
   list-style: none;
   margin: 0;
@@ -378,64 +714,19 @@
   flex-direction: column;
   gap: 0.25rem;
 }
-.checklist-row, .done-item-row {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  min-height: 44px; /* touch target */
-}
-/* ≥24px checkbox targets (WCAG 2.5.8); the 44px row supplies the hit area. */
-.checklist-row input[type="checkbox"],
-.done-item-row input[type="checkbox"] { width: 1.5rem; height: 1.5rem; }
-.checklist-row .rename-trigger {
-  flex: 1;
-  text-align: left;
-  background: none;
-  border: none;
-  padding: 0.25rem 0;
-  font: inherit;
-  color: inherit;
-}
-.rename-form { flex: 1; display: flex; gap: 0.5rem; }
-.rename-form input { flex: 1; }
-.item-actions { display: flex; gap: 0.25rem; }
-.item-form { display: flex; gap: 0.5rem; }
-.item-form input { flex: 1; }
 /* Done strip: dimmed, struck-through rows behind a disclosure. */
 .done-strip {
   border-top: 1px solid;
   border-color: color-mix(in srgb, currentColor 15%, transparent);
   padding-top: 0.5rem;
 }
-.done-item-text { text-decoration: line-through; opacity: 0.7; } /* single 0.7 dim → ~5.36:1 (matches the board Done area); no stacked opacity */
-.checklist-done-label { display: flex; gap: 0.5rem; align-items: center; flex: 1; }
-
-/* Task-view header row + edit toggle. */
-.card-view-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-.card-view-top .back-link { margin-bottom: 0; }
-.card-heading .rename-trigger {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-}
-.card-meta { margin: 0 0 0.5rem; }
-.card-notes {
-  margin: 0 0 1rem;
-  white-space: pre-wrap; /* keep the user's line breaks in read-only notes */
-}
+.done-item-text { min-inline-size: 0; overflow-wrap: anywhere; text-decoration: line-through; opacity: 0.7; } /* single 0.7 dim → ~5.36:1 (matches the board Done area); no stacked opacity */
+.checklist-done-label { min-inline-size: 0; display: flex; gap: var(--space-4); align-items: center; flex: 1 1 10rem; min-block-size: var(--control-height); }
 
 /* Auth screens — mobile-first: a single column that simply gets a max width on larger screens.
    Every custom property below is a real design-system token (checked against
    design-system/tokens/): the scale is --space-1..9, radii are --radius-sm/md/lg/xl/pill,
-   --text-muted and --danger are colours, and --text-sm is a font size. */
+   --text-muted and --danger are colors, and --text-sm is a font size. */
 .auth-view {
   display: flex;
   flex-direction: column;
@@ -472,19 +763,13 @@
   min-width: 0;
 }
 
-/* Remember-me. The label wraps the box, so the whole row is the target: the box is 1.5rem, the
-   same size the checklist rows use, and the row itself keeps the 2.75rem floor every other
+/* Remember-me. The label wraps the box, so the whole row is the target. The row itself keeps the 2.75rem floor every other
    control in this form has. */
 .auth-remember {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: 2.75rem;
-}
-
-.auth-remember input[type="checkbox"] {
-  width: 1.5rem;
-  height: 1.5rem;
 }
 
 .field-hint {
@@ -535,23 +820,90 @@
   }
 }
 
+/* A board beside the form (js/auth/board.js) when there is room for both, and a picture of the landing
+   page beside the board when there is room for that too. em and not px, so large text in the browser's
+   settings gives the form the whole page. */
+.auth-board,
+.auth-board-landing { display: none; }
+
+@media (min-width: 64em) {
+  body:has(.auth-board) { display: flex; flex-direction: column; min-block-size: 100dvh; }
+  #app:has(.auth-board) {
+    flex: 1;
+    display: grid;
+    grid-template-columns: clamp(24rem, 32vw, 44rem) minmax(0, 1fr);
+    gap: 2rem;
+    inline-size: 100%;
+    max-width: none;
+  }
+  /* The form's root element. */
+  #app:has(.auth-board) > :first-child { align-self: center; }
+  .auth-view { max-width: 25rem; padding: 0; }
+
+  /* contain: size, so the lists never make the page taller. What doesn't fit is cut off. */
+  .auth-board {
+    display: block;
+    position: relative;
+    contain: size;
+    overflow: hidden;
+    padding: 2.5rem 0 0 2.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: color-mix(in srgb, var(--chip) 16%, var(--surface-1));
+  }
+  .auth-board-lists { display: flex; align-items: flex-start; gap: 0.875rem; }
+  .auth-board .list-card { display: flex; flex: 1 0 16rem; }
+  .auth-board .card-chip { padding-inline-end: 0.75rem; } /* no menu dots here */
+}
+@media (min-width: 90em) {
+  .auth-board { padding: 2rem 2rem 0; }
+  .auth-board-lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem 1rem;
+    inline-size: 56%;
+  }
+
+  /* Its bottom edge lies just outside the panel, unless the whole landing page fits. A background and
+     not an <img>, so only the picture that is shown gets loaded. */
+  .auth-board-landing {
+    --picture: url("/img/landing-small-dark.webp");
+    display: block;
+    position: absolute;
+    inset-block-start: 2rem;
+    inset-inline-end: 2rem;
+    inline-size: 37%;
+    aspect-ratio: 1200 / 3027;
+    max-block-size: calc(100% - 2rem + 1px);
+    border: 1px solid var(--control-border);
+    border-start-start-radius: 0.875rem;
+    border-start-end-radius: 0.875rem;
+    background: var(--picture) top / 100% auto no-repeat var(--page-bg);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+  }
+  [data-theme="light"] .auth-board-landing { --picture: url("/img/landing-small-light.webp"); }
+}
+@media (min-width: 120em) {
+  .auth-view { max-width: 30rem; }
+}
+@media (min-width: 150em) {
+  .auth-board { padding: 2.5rem 2.5rem 0; }
+  .auth-board-lists { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem 1rem; }
+  .auth-board-landing {
+    --picture: url("/img/landing-large-dark.webp");
+    inset-block-start: 2.5rem;
+    inset-inline-end: 2.5rem;
+    inline-size: 39%;
+    aspect-ratio: 1600 / 2963;
+    max-block-size: calc(100% - 2.5rem + 1px);
+  }
+  [data-theme="light"] .auth-board-landing { --picture: url("/img/landing-large-light.webp"); }
+}
+
 /* Account screen. Reuses .auth-form for both forms: same shape, and a second copy of that
    spacing would be a second source of truth. Only the outer layout and the section rule are new. */
-.account-view {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-}
-
-/* The shared .back-link carries margin-bottom: 1rem, which suits screens with no flex gap. Here the
-   container's gap already supplies the 1rem, so the margin would double it to 2rem. */
-.account-view .back-link {
-  margin-bottom: 0;
-}
-
 .account-address {
-  margin: 0;
+  margin-block-start: var(--space-2);
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
@@ -571,7 +923,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding-block-start: var(--space-4);
+  margin-block-start: var(--space-6);
+  padding-block-start: var(--space-6);
   border-block-start: 1px solid var(--border);
 }
 
@@ -579,9 +932,274 @@
   margin: 0;
 }
 
-@media (min-width: 768px) {
-  .account-view {
-    max-width: 32rem;
-    margin-inline: auto;
+/* ---- The "more actions" menu (js/menu.js) -------------------------------- */
+
+.menu-button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+.menu-button:hover { color: var(--text); background: var(--surface-4); }
+
+/* No display here: it would show the menu while it is closed. The margin puts back what the reset
+   removes, so a browser without anchor positioning shows the menu centered. */
+.menu {
+  inset: 0;
+  margin: auto;
+  inline-size: max-content;
+  min-inline-size: min(11rem, calc(100vw - 2rem));
+  max-inline-size: min(20rem, calc(100vw - 2rem));
+  max-block-size: min(24rem, calc(100dvh - 2rem));
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--elevated-bg);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+/* popovertarget makes the button the anchor. When the menu fits on no side, it is centered. */
+@position-try --menu-centered {
+  position-area: none;
+  inset: 0;
+  margin: auto;
+}
+@supports (position-area: block-end) {
+  .menu {
+    inset: auto;
+    margin: 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --menu-centered;
   }
+}
+.menu-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.menu-item {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.menu-item:hover { background: var(--surface-5); }
+
+/* ---- Buttons ------------------------------------------------------------- */
+
+/* Text buttons are drawn 36 px high. Beside an input, or right under the inputs of a sign-in form,
+   they are as tall as the input. */
+.password-field,
+.item-form,
+.rename-form,
+.auth-form { --button-height: var(--control-height); }
+
+/* ---- Screen headings ----------------------------------------------------- */
+
+/* Each screen's heading is an h1, which the design system makes 40 to 60 px. These are app screens. */
+.auth-heading,
+.account-heading,
+.boards-heading,
+.card-heading,
+.settings-heading,
+.load-error-heading { font-size: var(--text-2xl); }
+.settings-heading,
+.account-heading { padding-block: calc((var(--control-height) - 1lh) / 2); } /* level with the button beside it */
+.boards-heading { margin-block-end: var(--space-4); }
+.account-section-heading { font-size: var(--text-xl); }
+
+/* ---- Load error ---------------------------------------------------------- */
+
+.load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-block: var(--space-6);
+}
+
+/* ---- Landing page --------------------------------------------------------- */
+
+/* The footer's line goes from edge to edge, so the page has no width of its own. The parts do. */
+#app:has(.landing) { max-width: none; padding: 0; }
+
+.landing-wrap {
+  max-inline-size: 75rem;
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+.landing-hero {
+  padding-block-start: 3.5rem;
+  text-align: center;
+}
+.landing-heading {
+  max-inline-size: 17ch;
+  margin-inline: auto;
+  font-size: clamp(min(2.125rem, 16vw), 6.2vw, 4rem); /* 16vw: "keyboard" fits on a phone with large text */
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+.landing-sub {
+  max-inline-size: 52ch;
+  margin: 1.25rem auto 1.75rem;
+  color: var(--text-muted);
+  font-size: var(--text-lg);
+  text-wrap: balance;
+}
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.landing-actions .btn { min-block-size: 3rem; padding-inline: 1rem; } /* both fit on one row at 320 px */
+.landing-actions a,
+#signin-link { text-decoration: none; }
+
+.landing-play {
+  max-inline-size: 55rem;
+  margin: 3.5rem auto 0;
+  text-align: center;
+}
+.landing-how { margin-block-end: 0.875rem; color: var(--text-muted); }
+/* Side by side from 320 px. With large text on a phone they stack, or the words would break. */
+.landing-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  gap: var(--space-2);
+  text-align: start;
+}
+.landing-list {
+  min-block-size: 13.25rem; /* room for all three cards, so the page below doesn't jump */
+  padding: 0.75rem 0.375rem 0.375rem;
+  border: 1px solid transparent; /* forced colors draws it */
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+.landing-list-title {
+  padding: 0 0.375rem 0.625rem;
+  font: 600 1rem/1.25 var(--font-sans);
+  letter-spacing: normal;
+}
+.landing-cards {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.landing-card {
+  --pad: 0.5rem;
+  display: block;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: 0.75rem var(--pad);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  color: var(--text);
+  font: 500 0.9375rem/1.3 var(--font-sans);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+/* A thicker border and not only a color, so it also shows in forced colors. */
+.landing-card-yours {
+  padding-inline: calc(var(--pad) - 1px); /* the thicker border must not push the text */
+  border: 2px solid var(--accent-strong);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-3));
+  cursor: pointer;
+}
+
+.landing-say-label {
+  margin-block-start: 1.375rem;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.landing-say { min-block-size: 1.5em; color: var(--text); font-size: 1.25rem; line-height: 1.5; }
+.landing-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-block-start: 0.875rem;
+}
+.landing-keys .btn { inline-size: 3rem; block-size: 3rem; padding: 0; }
+.landing-keys .icon { inline-size: 1.25rem; block-size: 1.25rem; }
+
+.landing-pictures { padding-block-start: 5.5rem; text-align: center; }
+.landing-pictures-heading { font-size: clamp(1.625rem, 3.6vw, 2.375rem); line-height: 1.15; }
+.landing-pictures-text {
+  max-inline-size: 56ch;
+  margin: 0.75rem auto 2.25rem;
+  color: var(--text-muted);
+  text-wrap: balance;
+}
+.landing-shot {
+  display: block;
+  inline-size: min(100%, 18.75rem);
+  block-size: auto;
+  margin-inline: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+}
+.landing-shot-phone { display: none; }
+
+.landing-facts {
+  display: grid;
+  gap: 1.75rem;
+  max-inline-size: 55rem;
+  margin: 4.5rem auto 0;
+}
+.landing-facts dt { font-size: var(--text-lg); }
+.landing-facts dd { max-inline-size: 44ch; margin: 0.25rem 0 0; color: var(--text-muted); }
+
+.landing-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-5);
+  margin-block-start: 5rem;
+  padding: var(--space-3) var(--space-4);
+  border-block-start: 1px solid var(--border);
+  color: var(--text-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+.landing-footer a { display: inline-flex; align-items: center; min-block-size: var(--control-height); }
+
+@media (min-width: 640px) {
+  .landing-wrap { padding-inline: var(--space-5); }
+  .landing-lists { gap: 0.875rem; }
+  .landing-list { padding: 0.875rem 0.625rem 0.5rem; }
+  .landing-actions .btn { padding-inline: 1.375rem; }
+  .landing-card { --pad: 0.875rem; padding-block: 0.875rem; }
+  .landing-shots { position: relative; padding-block-end: 13.5%; }
+  .landing-shot { inline-size: 100%; border-radius: 0.875rem; }
+  .landing-shot-phone {
+    display: block;
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 2.6%;
+    inline-size: 16.5%;
+    block-size: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xl);
+    box-shadow: 0 0 0 6px var(--page-bg), var(--shadow-md);
+  }
+  .landing-facts { grid-template-columns: 1fr 1fr; gap: 2rem 3.5rem; }
+}
+@media (min-width: 1024px) {
+  .landing-hero { padding-block-start: 5rem; }
 }

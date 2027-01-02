@@ -18,6 +18,9 @@ h4 {
 	font-weight: var(--weight-display);
 	line-height: var(--leading-snug);
 	letter-spacing: var(--tracking-heading);
+	text-wrap: balance;
+	/* A long word in a big heading breaks instead of pushing the page sideways. */
+	overflow-wrap: break-word;
 }
 h1,
 h2 {
@@ -33,7 +36,23 @@ h3 {
 	font-size: var(--text-xl);
 }
 p,
-li {
+li,
+dd,
+blockquote,
+figcaption {
+	color: var(--text-muted);
+	text-wrap: pretty;
+	/* A long token (a URL, a path) breaks instead of making the page scroll sideways. */
+	overflow-wrap: break-word;
+}
+/* A term beside its value reads as a label: stronger ink and weight than the
+   value. Contract (layout-audit "label"): weight, size or color differs. */
+dt,
+[data-align="label"] {
+	color: var(--text);
+	font-weight: var(--weight-label);
+}
+dd {
 	color: var(--text-muted);
 }
 small,
@@ -49,18 +68,31 @@ hr {
 	border-top: 1px solid var(--line);
 }
 
-/* Links — distinguishable by color, underlined on hover/focus for clarity */
+/* Links: distinguishable by color, underlined on hover/focus for clarity */
 a {
 	color: var(--accent-strong);
 }
-a:hover,
-a:focus-visible {
+
+/* Links take their underline from --link-decoration (none by default, as
+   before). A palette whose accent has no hue sets it to underline, so links
+   never rely on lightness alone (SC 1.4.1). Navigation, footers and link
+   components (.btn, .skip-link, anything with a role) are skipped. Specificity
+   is (0,0,1): it beats reset.css, and a consumer's own unlayered link rule
+   loaded later (or one in a later cascade layer) still wins. */
+a:where(:not(nav a, footer a, .site-footer a, .btn, .skip-link, [role])) {
+	text-decoration: var(--link-decoration, none);
+	text-underline-offset: 0.2em;
+}
+
+/* Not .btn: a button built as a link keeps its own ink, which is made for its fill. */
+a:where(:not(.btn)):hover,
+a:where(:not(.btn)):focus-visible {
 	color: var(--text);
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
 }
 
-/* Disabled controls — visible distinction */
+/* Disabled controls: visible distinction */
 button:disabled,
 input:disabled,
 select:disabled,
@@ -77,24 +109,30 @@ textarea:disabled,
 	box-shadow: var(--shadow-focus);
 }
 
-/* Skip link — visually hidden until focused (keyboard users jump to main) */
+/* Skip link: visually hidden until focused (keyboard users jump to main) */
 .skip-link {
 	position: absolute;
 	top: 0;
 	left: 0;
+	/* Centers the text without flex, which would drop the spaces around inline markup. */
+	align-content: center;
+	min-block-size: var(--control-height);
 	padding: var(--space-2) var(--space-3);
 	background: var(--surface-3);
 	color: var(--text);
 	border-radius: 0 0 var(--radius-md) 0;
 	transform: translateY(-100%);
-	transition: transform var(--motion-base) var(--ease-out);
+	transition: transform var(--duration-base) var(--ease-standard);
 	z-index: 1000;
 }
 .skip-link:focus-visible {
 	transform: translateY(0);
+	/* The base ring mirrored inward: outside the box, its top and left would fall off the window. */
+	outline-offset: -4px;
+	box-shadow: inset var(--shadow-focus);
 }
 
-/* Reduced motion — kill animations and instant scroll */
+/* Reduced motion: kill animations and instant scroll */
 @media (prefers-reduced-motion: reduce) {
 	html:focus-within {
 		scroll-behavior: auto;
@@ -108,7 +146,7 @@ textarea:disabled,
 	}
 }
 
-/* Forced-colors mode (Windows high contrast) — keep focus rings visible */
+/* Forced-colors mode (Windows high contrast): keep focus rings visible */
 @media (forced-colors: active) {
 	:focus-visible {
 		outline: 2px solid CanvasText;

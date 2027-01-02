@@ -1,6 +1,6 @@
 /*
  * Kenaz — lantern light on a true-black ground.
- * Cool blue-grey glow over cool near-black surfaces, Sora display over Figtree
+ * Cool blue-gray glow over cool near-black surfaces, Sora display over Figtree
  * body (both inherited from :root — this palette sets no --font-display).
  *
  * These values are the identity of the Kenaz "Lantern" brand pack, and they are
@@ -15,10 +15,11 @@
  * --border #232c35 measures 1.48:1 on --surface-1 and 1.38:1 on --surface-2 —
  * inherited as-is from the pre-3.0.0 default, so this is the non-text contrast
  * the library has always shipped for cool-ground palettes, not a regression
- * introduced here. It sits just under the 1.5:1 WCAG 1.4.11 floor, which the
- * warm palettes (kenaz's old amber ramp, hugin) were tuned to clear. Raise it
- * rather than lower it, and prefer --border-strong (1.74:1 on --surface-2)
- * wherever a boundary is the only thing carrying meaning.
+ * introduced here. It sits just under the library's own 1.5:1 floor for
+ * decorative borders, which the warm palettes (kenaz's old amber ramp, hugin)
+ * were tuned to clear. Raise it rather than lower it. Where a boundary is the
+ * only thing carrying meaning, use --control-border: SC 1.4.11 asks for 3:1,
+ * and --border-strong only reaches 1.74:1 on --surface-2.
  *
  * Opt in with <html data-palette="kenaz">.
  */
@@ -37,9 +38,9 @@
 	--border-strong: #313c48;
 	--border-soft: #1a2128;
 
-	/* Control boundary (SC 1.4.11, see colors.css) — same value as :root,
-	   declared here for the same reason as the rest of the ramp. */
-	--control-border: #516377;
+	/* Control boundary (SC 1.4.11, see colors.css): the same value as :root. On
+	   kenaz's ground it reaches 3.22:1 on --card-bg and 3.00:1 on --elevated-bg. */
+	--control-border: #56697e;
 
 	/* Accent — single source; soft / ghost / focus derive from it. */
 	--accent-rgb: 124 154 179;

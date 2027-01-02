@@ -8,9 +8,9 @@ export function createRegisterView(root) {
     if (state.status === "sent") {
       root.innerHTML = `
         <div class="auth-view">
-          <h2 class="auth-heading" tabindex="-1">Check your email</h2>
+          <h1 class="auth-heading" tabindex="-1">Check your email</h1>
           <p>If <strong>${escapeHtml(state.email ?? "")}</strong> can be registered, we've sent it a link to confirm the address. The link lasts 24 hours.</p>
-          <p>Nothing arrived? Check spam, then <button type="button" class="btn btn-ghost" data-action="resend">send it again</button>.</p>
+          <p>Nothing arrived? Check spam, then <button type="button" class="btn" data-action="resend">send it again</button>.</p>
           <p class="auth-links"><a href="/login">Back to sign in</a>.</p>
         </div>`;
       return;
@@ -19,7 +19,7 @@ export function createRegisterView(root) {
     const errors = state.errors ?? [];
     root.innerHTML = `
       <div class="auth-view">
-        <h2 class="auth-heading" tabindex="-1">Create your Wend account</h2>
+        <h1 class="auth-heading" tabindex="-1">Create your Wend account</h1>
         ${errors.length ? `
         <div class="auth-errors alert alert-danger" tabindex="-1">
           <p>We couldn't create your account:</p>
@@ -43,13 +43,11 @@ export function createRegisterView(root) {
           <div class="password-field">
             <input class="input" id="reg-password" name="password" type="password" autocomplete="new-password"
               minlength="12" required aria-describedby="hint-reg-password" />
-            <button type="button" class="btn btn-ghost" data-action="reveal"
+            <button type="button" class="btn" data-action="reveal"
               aria-label="Show password" aria-controls="reg-password">Show</button>
           </div>
           <p class="field-hint" id="hint-reg-password">At least 12 characters. A memorable phrase beats a short tangle of symbols.</p>
 
-          <!-- .btn carries the design system's min-height: 2.75rem, which is what keeps this
-               control at the 44x44 minimum target size. A bare <button> here measures 28px high. -->
           <button type="submit" class="btn btn-primary" data-role="submit">Create account</button>
         </form>
         <p class="auth-links">Already have an account? <a href="/login">Sign in</a>.</p>

@@ -10,7 +10,7 @@ export function createForgotView(root) {
     const errors = state.errors ?? [];
     root.innerHTML = `
       <div class="auth-view">
-        <h2 class="auth-heading" tabindex="-1">Reset your password</h2>
+        <h1 class="auth-heading" tabindex="-1">Reset your password</h1>
         ${state.status === "sent" ? `
         <div class="auth-sent alert alert-success" tabindex="-1">
           <p>If that address has an account, we've sent it a link. The link lasts one hour.</p>
@@ -26,7 +26,6 @@ export function createForgotView(root) {
             aria-describedby="hint-forgot-email" />
           <p class="field-hint" id="hint-forgot-email">The address you signed up with.</p>
 
-          <!-- .btn carries the design system's min-height: 2.75rem. A bare <button> is 28px. -->
           <button type="submit" class="btn btn-primary" data-role="submit">Send the link</button>
         </form>
         <p class="auth-links">Remembered it? <a href="/login">Sign in</a>.</p>

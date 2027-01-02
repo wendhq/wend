@@ -1,6 +1,7 @@
 export async function api(path, options = {}) {
   const res = await fetch(path, {
     headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(30_000), // no answer counts as a failure, or one hung save blocks every move
     ...options,
   });
   if (!res.ok) {
@@ -14,4 +15,36 @@ export async function api(path, options = {}) {
     throw error;
   }
   return res.status === 204 ? null : res.json();
+}
+
+// Several loads can be on their way at once. Only the newest one counts, and the older ones follow it.
+// fetchNext() gets the data, apply(data) puts it on screen.
+export function latestLoad(fetchNext, apply) {
+  let newest = null;
+  return () => {
+    const mine = (async () => {
+      let next;
+      try {
+        next = await fetchNext();
+      } catch (error) {
+        if (newest !== mine) return newest;
+        throw error;
+      }
+      if (newest !== mine) return newest;
+      apply(next);
+    })();
+    newest = mine;
+    return mine;
+  };
+}
+
+// Reloads after a saved write. A failed reload is marked, because the write itself went through: the
+// screen then shows the load error instead of saying the save failed.
+export async function reloadAfterWrite(load) {
+  try {
+    await load();
+  } catch (error) {
+    error.reload = true;
+    throw error;
+  }
 }

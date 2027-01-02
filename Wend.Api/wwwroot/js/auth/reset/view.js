@@ -13,7 +13,7 @@ export function createResetView(root) {
     if (state.status === "nolink") {
       root.innerHTML = `
         <div class="auth-view">
-          <h2 class="auth-heading" tabindex="-1">Nothing to reset</h2>
+          <h1 class="auth-heading" tabindex="-1">Nothing to reset</h1>
           <p>Open the link from your email to set a new password. Links last one hour.</p>
           <p class="auth-links"><a href="/forgot-password">Request a new link</a>.</p>
         </div>`;
@@ -23,7 +23,7 @@ export function createResetView(root) {
     if (state.status === "expired") {
       root.innerHTML = `
         <div class="auth-view">
-          <h2 class="auth-heading" tabindex="-1">This link has expired or was already used</h2>
+          <h1 class="auth-heading" tabindex="-1">This link has expired or was already used</h1>
           <p>Reset links last one hour, and each one works once.</p>
           <p class="auth-links"><a href="/forgot-password">Request a new link</a>.</p>
         </div>`;
@@ -33,7 +33,7 @@ export function createResetView(root) {
     const errors = state.errors ?? [];
     root.innerHTML = `
       <div class="auth-view">
-        <h2 class="auth-heading" tabindex="-1">Set a new password</h2>
+        <h1 class="auth-heading" tabindex="-1">Set a new password</h1>
         ${errors.length ? `
         <div class="auth-errors alert alert-danger" tabindex="-1">
           <p>${escapeHtml(errors[0])}</p>
@@ -45,7 +45,7 @@ export function createResetView(root) {
           <div class="password-field">
             <input class="input" id="reset-password" name="password" type="password" autocomplete="new-password"
               minlength="12" required aria-describedby="hint-reset-password" />
-            <button type="button" class="btn btn-ghost" data-action="reveal"
+            <button type="button" class="btn" data-action="reveal"
               aria-label="Show password" aria-controls="reset-password">Show</button>
           </div>
           <p class="field-hint" id="hint-reset-password">At least 12 characters. A memorable phrase beats a short tangle of symbols.</p>

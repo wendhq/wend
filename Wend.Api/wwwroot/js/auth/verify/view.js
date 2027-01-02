@@ -1,41 +1,38 @@
-// Renders the four verify states. Every one is a real screen with a heading — never a raw error.
+// Renders the four verify states. Every one is a real screen with a heading, never a raw error.
 export function createVerifyView(root) {
   let h = {};
 
   const BODIES = {
     checking: `
-      <h2 class="auth-heading" tabindex="-1">Confirming your address…</h2>
+      <h1 class="auth-heading" tabindex="-1">Confirming your address…</h1>
       <p>One moment.</p>`,
     confirmed: `
-      <h2 class="auth-heading" tabindex="-1">Address confirmed</h2>
+      <h1 class="auth-heading" tabindex="-1">Address confirmed</h1>
       <p>Your email address is confirmed. <a href="/login">Sign in</a> to start using Wend.</p>`,
     already: `
-      <h2 class="auth-heading" tabindex="-1">Already confirmed</h2>
+      <h1 class="auth-heading" tabindex="-1">Already confirmed</h1>
       <p>This address was confirmed already, so this link has done its job.
         <a href="/login">Sign in</a> whenever you're ready.</p>`,
-    // A link with no parameters is not the same as a broken one — most often it is someone
+    // A link with no parameters is not the same as a broken one: most often it is someone
     // reloading this page after confirming, and telling them their link expired would be a lie.
     nothing: `
-      <h2 class="auth-heading" tabindex="-1">Nothing to confirm here</h2>
+      <h1 class="auth-heading" tabindex="-1">Nothing to confirm here</h1>
       <p>Open the confirmation link from your email. If you no longer have it, request a new one below.</p>`,
     expired: `
-      <h2 class="auth-heading" tabindex="-1">This link has expired</h2>
+      <h1 class="auth-heading" tabindex="-1">This link has expired</h1>
       <p>Confirmation links last 24 hours and can only be used once. Request a new one below.</p>`,
     failed: `
-      <h2 class="auth-heading" tabindex="-1">Something went wrong</h2>
+      <h1 class="auth-heading" tabindex="-1">Something went wrong</h1>
       <p>We couldn't confirm your address just now. Request a new link below.</p>`,
     sent: `
-      <h2 class="auth-heading" tabindex="-1">Check your email</h2>
+      <h1 class="auth-heading" tabindex="-1">Check your email</h1>
       <p>If that address needs confirming, we've sent a new link. It lasts 24 hours.</p>
       <p class="auth-links"><a href="/login">Back to sign in</a>.</p>`,
   };
 
   // The register link is not decoration. An account left unconfirmed for a week is deleted, so the
-  // person most likely to be holding a stale link is the one whose account no longer exists — and
+  // person most likely to be holding a stale link is the one whose account no longer exists, and
   // for them the resend form silently does nothing, forever. They need the other door.
-  //
-  // .btn carries the design system's min-height: 2.75rem, which is what keeps this control at the
-  // 44x44 minimum target size. A bare <button> here measures 28px high.
   const RESEND_FORM = `
     <form class="auth-form" data-action="resend">
       <label for="verify-email">Email</label>
@@ -43,8 +40,8 @@ export function createVerifyView(root) {
         maxlength="254" required />
       <button type="submit" class="btn btn-primary" data-role="resend">Send a new link</button>
     </form>
-    <p>Link more than a week old? The account may have been removed —
-      <a href="/register">create it again</a>.</p>`;
+    <p>Link more than a week old? The account may have been removed.
+      <a href="/register">Create it again</a>.</p>`;
 
   function render(state) {
     const needsResend = state.status === "expired" || state.status === "failed"
