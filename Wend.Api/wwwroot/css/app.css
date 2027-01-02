@@ -542,6 +542,15 @@ input[type="radio"] { inline-size: 1.25rem; block-size: 1.25rem; }
   font-size: 0.9rem;
 }
 label.setting-row + .setting-hint { padding-inline-start: calc(1.5rem + var(--space-3)); } /* under the text, not the box */
+/* The hint keeps clear of the select: more space under it on a phone, and its own column beside it from
+   768 px. 8rem is the width of the select. */
+.setting-row:has(.setting-select) + .setting-hint { margin-block-start: var(--space-3); }
+@media (min-width: 768px) {
+  .setting-row:has(.setting-select) + .setting-hint {
+    margin-block-start: var(--space-1);
+    margin-inline-end: calc(8rem + var(--space-5));
+  }
+}
 
 /* The auto end-margin takes the free space, so the chrome controls stay grouped at the end of the
    bar. A link and not a heading: each screen has its own h1. */
